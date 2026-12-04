@@ -792,4 +792,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get iconGroupOther => '其他';
+
+  @override
+  String get deleteLedgerTitle => '删除账本？';
+
+  @override
+  String deleteLedgerBody(String name) {
+    return '将删除「$name」及其全部账目、账户和分类，且无法恢复。';
+  }
+
+  @override
+  String get ledgerDeleted => '账本已删除';
 }

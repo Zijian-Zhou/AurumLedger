@@ -27,6 +27,7 @@ class Amount extends ConsumerWidget {
     this.style,
     this.color,
     this.compact = false,
+    this.symbol = true,
     super.key,
   });
 
@@ -37,6 +38,9 @@ class Amount extends ConsumerWidget {
   final Color? color;
   final bool compact;
 
+  /// Whether to prefix the currency symbol (ignored when [compact]).
+  final bool symbol;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final hidden = ref.watch(settingsProvider.select((s) => s.hideAmounts));
@@ -44,7 +48,7 @@ class Amount extends ConsumerWidget {
         ? '••••'
         : compact
         ? MoneyFormat.compact(minor, currency, chinese: context.isChinese)
-        : MoneyFormat.format(minor, currency, signed: signed);
+        : MoneyFormat.format(minor, currency, signed: signed, symbol: symbol);
     return Text(
       text,
       maxLines: 1,

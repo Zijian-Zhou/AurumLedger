@@ -383,5 +383,9 @@
   "iconGroupFamily": "Family",
   "iconGroupLearning": "Study & work",
   "iconGroupFinance": "Money",
-  "iconGroupOther": "Other"
+  "iconGroupOther": "Other",
+  "deleteLedgerTitle": "Delete ledger?",
+  "deleteLedgerBody": "“{name}” and all its entries, accounts and categories will be deleted. This cannot be undone.",
+  "@deleteLedgerBody": {"placeholders": {"name": {"type": "String"}}},
+  "ledgerDeleted": "Ledger deleted"
 }

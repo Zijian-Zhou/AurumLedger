@@ -126,6 +126,12 @@ class BookStore {
     onChanged();
   }
 
+  /// Deletes a ledger with all its entries, accounts and categories.
+  void deleteLedger(String id) {
+    database.deleteLedger(id, now: now());
+    onChanged();
+  }
+
   /// Sets a ledger's base and secondary currencies. A new base currency
   /// keeps the old one as a secondary currency and re-converts reports.
   void setLedgerCurrencies(

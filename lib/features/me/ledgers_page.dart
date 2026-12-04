@@ -61,6 +61,15 @@ class LedgersPage extends ConsumerWidget {
                           onPressed: () => _rename(context, ref, ledger),
                           icon: const Icon(Icons.edit_rounded),
                         ),
+                        IconButton(
+                          key: Key('ledger-delete-${ledger.name}'),
+                          tooltip: l10n.delete,
+                          onPressed: () => _delete(context, ref, ledger),
+                          icon: Icon(
+                            Icons.delete_outline_rounded,
+                            color: palette.expense,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -70,6 +79,24 @@ class LedgersPage extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _delete(
+    BuildContext context,
+    WidgetRef ref,
+    LedgerView ledger,
+  ) async {
+    final l10n = context.l10n;
+    final confirmed = await confirmAction(
+      context,
+      title: l10n.deleteLedgerTitle,
+      body: l10n.deleteLedgerBody(ledger.name),
+      confirmLabel: l10n.delete,
+      destructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
+    ref.read(storeProvider).deleteLedger(ledger.id);
+    showToast(context, l10n.ledgerDeleted);
   }
 
   Future<void> _rename(

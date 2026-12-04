@@ -400,15 +400,22 @@ class _MonthGrid extends StatelessWidget {
                       ),
                     ),
                     if (value != 0)
-                      Amount(
-                        value,
-                        currency,
-                        compact: true,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontSize: 10,
-                        ),
-                        color: theme.colorScheme.onSurface.withValues(
-                          alpha: 0.85,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        // Two decimals; large amounts shrink to fit the cell.
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Amount(
+                            value,
+                            currency,
+                            symbol: false,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontSize: 10,
+                            ),
+                            color: theme.colorScheme.onSurface.withValues(
+                              alpha: 0.85,
+                            ),
+                          ),
                         ),
                       ),
                   ],

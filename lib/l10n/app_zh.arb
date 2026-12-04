@@ -248,5 +248,8 @@
   "iconGroupFamily": "家庭人情",
   "iconGroupLearning": "学习工作",
   "iconGroupFinance": "收入金融",
-  "iconGroupOther": "其他"
+  "iconGroupOther": "其他",
+  "deleteLedgerTitle": "删除账本？",
+  "deleteLedgerBody": "将删除「{name}」及其全部账目、账户和分类，且无法恢复。",
+  "ledgerDeleted": "账本已删除"
 }

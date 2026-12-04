@@ -825,4 +825,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get iconGroupOther => 'Other';
+
+  @override
+  String get deleteLedgerTitle => 'Delete ledger?';
+
+  @override
+  String deleteLedgerBody(String name) {
+    return '“$name” and all its entries, accounts and categories will be deleted. This cannot be undone.';
+  }
+
+  @override
+  String get ledgerDeleted => 'Ledger deleted';
 }

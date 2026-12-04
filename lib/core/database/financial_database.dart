@@ -1937,6 +1937,48 @@ SELECT COUNT(*) AS count FROM (
     _updateNamed('ledger', id, name, now);
   }
 
+  /// Soft-deletes a ledger with its entries, accounts and categories in one
+  /// transaction. Rows stay in the database (tombstoned) for the change log,
+  /// but import identities are released so the same file can be imported
+  /// into another ledger later.
+  void deleteLedger(String id, {required DateTime now}) {
+    _inTransaction(() {
+      final rows = _database.select(
+        'SELECT revision FROM ledger WHERE id=? AND deleted_at IS NULL',
+        <Object?>[id],
+      );
+      if (rows.isEmpty) throw StateError('Unknown ledger');
+      final at = _utc(now);
+      // Entries of this ledger, plus the other half of any transfer that
+      // crosses into another ledger.
+      final events = _database.select(
+        'SELECT id,revision FROM financial_event WHERE deleted_at IS NULL AND (ledger_id=? OR transfer_group_id IN (SELECT transfer_group_id FROM financial_event WHERE ledger_id=? AND transfer_group_id IS NOT NULL))',
+        <Object?>[id, id],
+      );
+      for (final event in events) {
+        final eventId = event['id']! as String;
+        final revision = (event['revision']! as int) + 1;
+        _database.execute(
+          'UPDATE financial_event SET deleted_at=?,updated_at=?,revision=?,source_provider=NULL,source_original_id=NULL WHERE id=?',
+          <Object?>[at, at, revision, eventId],
+        );
+        _logChange('financial_event', eventId, revision, 'delete', at);
+      }
+      for (final table in const <String>['account', 'category']) {
+        _database.execute(
+          'UPDATE $table SET deleted_at=?,updated_at=?,revision=revision+1 WHERE ledger_id=? AND deleted_at IS NULL',
+          <Object?>[at, at, id],
+        );
+      }
+      final revision = (rows.single['revision']! as int) + 1;
+      _database.execute(
+        'UPDATE ledger SET deleted_at=?,updated_at=?,revision=? WHERE id=?',
+        <Object?>[at, at, revision, id],
+      );
+      _logChange('ledger', id, revision, 'delete', at);
+    });
+  }
+
   void updateAccount({
     required String id,
     required String name,

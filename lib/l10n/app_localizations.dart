@@ -1591,6 +1591,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Other'**
   String get iconGroupOther;
+
+  /// No description provided for @deleteLedgerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete ledger?'**
+  String get deleteLedgerTitle;
+
+  /// No description provided for @deleteLedgerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” and all its entries, accounts and categories will be deleted. This cannot be undone.'**
+  String deleteLedgerBody(String name);
+
+  /// No description provided for @ledgerDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Ledger deleted'**
+  String get ledgerDeleted;
 }
 
 class _AppLocalizationsDelegate
