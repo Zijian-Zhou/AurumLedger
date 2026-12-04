@@ -1,0 +1,387 @@
+{
+  "@@locale": "en",
+  "appName": "Aurum Ledger",
+  "navHome": "Home",
+  "navCalendar": "Calendar",
+  "navStats": "Stats",
+  "navAssets": "Assets",
+  "navMe": "Me",
+  "addEntry": "New entry",
+  "editEntry": "Edit entry",
+  "expense": "Expense",
+  "income": "Income",
+  "transfer": "Transfer",
+  "net": "Net",
+  "balance": "Balance",
+  "refund": "Refund",
+  "reimbursement": "Reimbursement",
+  "adjustment": "Balance adjustment",
+  "cardRepayment": "Card repayment",
+  "debtBorrowing": "Borrowed",
+  "debtRepayment": "Loan repayment",
+  "today": "Today",
+  "yesterday": "Yesterday",
+  "recent": "Recent",
+  "seeAll": "See all",
+  "noEntriesTitle": "Nothing recorded yet",
+  "noEntriesBody": "Tap + to record your first entry.",
+  "noResults": "No matching entries",
+  "searchHint": "Search notes, categories, accounts",
+  "all": "All",
+  "dailyAverage": "Daily avg.",
+  "account": "Account",
+  "category": "Category",
+  "date": "Date",
+  "note": "Note",
+  "notePlaceholder": "Add a note…",
+  "from": "From",
+  "to": "To",
+  "fee": "Fee",
+  "received": "Received",
+  "save": "Save",
+  "done": "Done",
+  "cancel": "Cancel",
+  "delete": "Delete",
+  "edit": "Edit",
+  "duplicate": "Copy",
+  "confirm": "Confirm",
+  "deleteEntryTitle": "Delete this entry?",
+  "deleteEntryBody": "Balances update immediately. An audit record is kept.",
+  "deleted": "Deleted",
+  "saved": "Saved",
+  "duplicated": "Recorded again for today",
+  "enterAmount": "Enter an amount",
+  "invalidExpression": "That calculation isn't valid",
+  "chooseCategory": "Pick a category",
+  "needAccount": "Add an account first",
+  "sameAccount": "Choose two different accounts",
+  "enterReceived": "Enter the received amount",
+  "manage": "Manage",
+  "noEntriesOnDay": "No entries on this day",
+  "week": "Week",
+  "month": "Month",
+  "year": "Year",
+  "total": "Total",
+  "topCategories": "By category",
+  "trend": "Trend",
+  "noData": "No data for this period",
+  "average": "Average",
+  "netWorth": "Net worth",
+  "assetsTotal": "Assets",
+  "liabilities": "Liabilities",
+  "addAccount": "Add account",
+  "editAccount": "Edit account",
+  "accounts": "Accounts",
+  "accountName": "Account name",
+  "accountType": "Type",
+  "currency": "Currency",
+  "openingBalance": "Opening balance",
+  "currentBalance": "Current balance",
+  "adjustBalance": "Adjust balance",
+  "adjustBalanceHint": "Records an audited reconciliation adjustment for the difference.",
+  "newBalance": "Actual balance",
+  "archiveAccount": "Archive account",
+  "archiveAccountBody": "The account is hidden from lists and pickers. Its history is kept.",
+  "typeCash": "Cash",
+  "typeBank": "Bank account",
+  "typeDebit": "Debit card",
+  "typeCredit": "Credit card",
+  "typeEWallet": "E-wallet",
+  "typeStoredValue": "Stored value",
+  "typeDebt": "Loan / debt",
+  "otherCurrencies": "Other currencies",
+  "noAccounts": "No accounts yet",
+  "ledgers": "Ledgers",
+  "newLedger": "New ledger",
+  "ledgerName": "Ledger name",
+  "rename": "Rename",
+  "categories": "Categories",
+  "newCategory": "New category",
+  "editCategory": "Edit category",
+  "categoryName": "Name",
+  "icon": "Icon",
+  "color": "Color",
+  "archiveCategory": "Archive category",
+  "archiveCategoryBody": "It disappears from the entry panel. Past entries keep it.",
+  "appearance": "Appearance",
+  "theme": "Theme",
+  "themeSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "themeAmoled": "Pure black",
+  "language": "Language",
+  "languageSystem": "System",
+  "hideAmounts": "Hide amounts",
+  "hideAmountsBody": "Mask balances and totals on screen",
+  "security": "Data & security",
+  "securityBody": "Everything stays on this device in an SQLCipher-encrypted database. Nothing is uploaded.",
+  "webPreviewNote": "Browser preview: data is kept in this browser only and is not encrypted. Use test data.",
+  "about": "About",
+  "version": "Version",
+  "welcomeTitle": "Every coin, accounted for.",
+  "welcomeBody": "A private, offline ledger with exact-to-the-cent arithmetic.",
+  "getStarted": "Get started",
+  "setupLedgerTitle": "Create your ledger",
+  "setupAccountTitle": "Add your first account",
+  "setupAccountBody": "You can add cards, wallets and loans later in Assets.",
+  "defaultLedgerName": "Everyday",
+  "defaultAccountName": "Current account",
+  "next": "Next",
+  "finish": "Start bookkeeping",
+  "baseCurrency": "Main currency",
+  "baseCurrencyHint": "Everything is shown and totalled in this currency. You can change it later under Ledgers.",
+  "edited": "Edited",
+  "switchLedger": "Switch ledger",
+  "thisMonth": "This month",
+  "transactions": "Transactions",
+  "calculator": "Calculator",
+  "cannotDelete": "Can't delete",
+  "required": "Required",
+  "entriesCount": "{count, plural, =0{No entries} =1{1 entry} other{{count} entries}}",
+  "@entriesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "otherCurrencyNote": "{count, plural, =1{1 entry is waiting for an exchange rate and isn't included} other{{count} entries are waiting for an exchange rate and aren't included}}",
+  "@otherCurrencyNote": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "feeAmount": "Fee {amount}",
+  "@feeAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "errorGeneric": "Couldn't complete that: {message}",
+  "@errorGeneric": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "expenseOfPeriod": "{period} expense",
+  "@expenseOfPeriod": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "incomeOfPeriod": "{period} income",
+  "@incomeOfPeriod": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "shareOfTotal": "{percent} of total",
+  "@shareOfTotal": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "trySample": "Try with sample data",
+  "custom": "Custom",
+  "dataSection": "Data",
+  "dataTitle": "Import & export",
+  "dataTitleBody": "Spreadsheets and full backups",
+  "exportEntries": "Export entries",
+  "allTime": "All time",
+  "thisYear": "This year",
+  "exportCsv": "CSV",
+  "exportExcel": "Excel",
+  "plaintextWarning": "Exported files are not encrypted. Keep them somewhere safe.",
+  "importEntries": "Import entries",
+  "importEntriesBody": "CSV or Excel into the current ledger. Columns are detected automatically, and an export from this app works as a template.",
+  "fullBackup": "Full backup",
+  "exportBackup": "Export backup",
+  "exportBackupBody": "Every ledger, account, category, entry and setting in one JSON file.",
+  "restoreBackup": "Restore from backup",
+  "restoreBackupBody": "Replaces all data in the app.",
+  "restoreConfirmTitle": "Replace all data?",
+  "restoreConfirmBody": "The backup holds {ledgers} ledgers and {entries} records. Everything currently in the app will be replaced, and this cannot be undone.",
+  "@restoreConfirmBody": {
+    "placeholders": {
+      "ledgers": {
+        "type": "int"
+      },
+      "entries": {
+        "type": "int"
+      }
+    }
+  },
+  "restore": "Restore",
+  "restored": "Backup restored",
+  "savedFile": "Saved {name}",
+  "@savedFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importHistory": "Import history",
+  "importSummary": "{imported} imported · {skipped} skipped",
+  "@importSummary": {
+    "placeholders": {
+      "imported": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "undo": "Undo",
+  "undone": "Undone",
+  "undoImportTitle": "Undo this import?",
+  "undoImportBody": "Every entry this import added will be removed.",
+  "importUndoConflict": "Some imported entries were edited or linked afterwards. Delete or revert them by hand first.",
+  "importTitle": "Import preview",
+  "rowsInFile": "{count} rows",
+  "@rowsInFile": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statusReady": "Ready",
+  "statusDuplicate": "Duplicate",
+  "statusUnsupported": "Not supported",
+  "statusError": "Error",
+  "columns": "Columns",
+  "notUsed": "Not used",
+  "fieldId": "Source ID",
+  "fieldTime": "Time",
+  "fieldType": "Type",
+  "fieldAmount": "Amount",
+  "fieldToAccountType": "To account type",
+  "fieldToAccount": "To account",
+  "fieldToAmount": "Received amount",
+  "fieldParentCategory": "Parent category",
+  "dateOrder": "Date format",
+  "dateOrderYmd": "Year first",
+  "dateOrderDmy": "Day/Month",
+  "dateOrderMdy": "Month/Day",
+  "dateOrderHint": "Dates like 05/03 fit both day-first and month-first. Check a few rows below.",
+  "willCreate": "Will be created",
+  "importCommit": "Import {count} entries",
+  "@importCommit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importDone": "Imported {count} entries",
+  "@importDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importMappingMissing": "Choose the date and amount columns.",
+  "importNothing": "Nothing new to import.",
+  "fileUnreadable": "This file could not be read. Use UTF-8 CSV or .xlsx.",
+  "backupInvalid": "This is not a valid Aurum Ledger backup.",
+  "fileTooLarge": "The file is too large (max 20 MB).",
+  "moreRows": "…and {count} more rows",
+  "@moreRows": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "exportThisRange": "Export this range",
+  "issueMissingDate": "Missing date",
+  "issueBadDate": "Date not recognised",
+  "issueMissingAmount": "Missing amount",
+  "issueBadAmount": "Amount not recognised",
+  "issueZeroAmount": "Amount is zero",
+  "issueUnknownType": "Type not recognised",
+  "issueUnsupportedType": "Refunds, reimbursements and adjustments cannot come from a table. Use a full backup.",
+  "issueMissingAccount": "Missing account",
+  "issueMissingToAccount": "Missing target account",
+  "issueSameAccount": "Same account on both sides",
+  "issueCurrencyMismatch": "Currency does not match the account",
+  "issueMissingToAmount": "Different currencies need a received amount",
+  "issueBadFee": "Fee not recognised",
+  "issueUnsupportedMovement": "This card or loan movement is not supported",
+  "moreColumns": "More columns",
+  "addSubcategory": "Subcategory",
+  "subcategoryOf": "Subcategory of {name}",
+  "@subcategoryOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wholeCategory": "{name} (all)",
+  "@wholeCategory": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fxRateTitle": "Exchange rate",
+  "fxUnavailableBody": "No rate is available for this currency yet (offline). Enter the rate to use; it is kept as typed.",
+  "fxLoading": "Getting the rate…",
+  "fxUnavailable": "No rate yet — tap to enter one",
+  "fxManual": "manual",
+  "fxLastKnown": "last known rate, updates when online",
+  "otherCurrenciesHint": "Optional. You can record in these; everything is shown in the main currency.",
+  "ledgerCurrencies": "Currencies",
+  "baseChangeNote": "{from} becomes an other currency. All entries are re-converted to {to} at their own dates' rates.",
+  "@baseChangeNote": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "byCurrency": "By currency",
+  "enteredAmount": "Entered as",
+  "baseAmount": "In main currency",
+  "fxOldRateTitle": "Old exchange rate",
+  "fxOldRateBody": "Offline: the only rate available is from {date}, more than seven days old. Save anyway? It is recomputed with the day's rate once online.",
+  "@fxOldRateBody": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "moreCurrencies": "More currencies",
+  "iconGroupFood": "Food",
+  "iconGroupTransport": "Transport",
+  "iconGroupShopping": "Shopping",
+  "iconGroupHome": "Home",
+  "iconGroupFun": "Leisure",
+  "iconGroupTravel": "Travel",
+  "iconGroupHealth": "Health",
+  "iconGroupFamily": "Family",
+  "iconGroupLearning": "Study & work",
+  "iconGroupFinance": "Money",
+  "iconGroupOther": "Other"
+}

@@ -1,0 +1,41 @@
+# Project-local toolchains and caches
+.tooling/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+
+# Flutter/Dart build outputs
+build/
+coverage/
+*.lock.tmp
+
+# IDE and OS files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Secrets, signing material, and financial data
+android/key.properties
+*.jks
+*.keystore
+*.p12
+*.env
+*.db
+*.sqlite*
+*.backup
+*.abk
+exports/
+local_backups/
+
+# Release signing keystore (back it up outside the repository)
+.secrets/
+
+# Local working notes and tool config (kept out of the public repository)
+HANDOFF.md
+CHANGELOG.md
+.metadata
+Android_Bookkeeping_App_Development_Spec.md
+analysis_options.yaml
