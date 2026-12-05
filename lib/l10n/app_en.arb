@@ -90,6 +90,7 @@
   "typeStoredValue": "Stored value",
   "typeDebt": "Loan / debt",
   "otherCurrencies": "Other currencies",
+  "netWorthRateMissing": "Exchange rates unavailable: other currencies are not included yet. Tap to retry.",
   "noAccounts": "No accounts yet",
   "ledgers": "Ledgers",
   "newLedger": "New ledger",

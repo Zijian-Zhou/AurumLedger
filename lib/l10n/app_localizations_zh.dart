@@ -280,6 +280,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get otherCurrencies => '其他货币';
 
   @override
+  String get netWorthRateMissing => '暂时获取不到汇率，其他货币尚未计入。点此重试';
+
+  @override
   String get noAccounts => '还没有账户';
 
   @override

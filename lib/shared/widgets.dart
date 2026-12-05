@@ -98,10 +98,8 @@ class AccountBalance extends ConsumerWidget {
     final approx = ref.watch(
       approxTotalProvider(approxTotalKey(account.currency, account.balances)),
     );
-    final total = switch (approx) {
-      AsyncData(:final value) => value,
-      _ => null,
-    };
+    // Keeps the previous figure while it is being recomputed.
+    final total = approx.value;
     // Shrinks rather than overflowing when the total is long.
     final headline = FittedBox(
       fit: BoxFit.scaleDown,

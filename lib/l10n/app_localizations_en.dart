@@ -283,6 +283,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get otherCurrencies => 'Other currencies';
 
   @override
+  String get netWorthRateMissing =>
+      'Exchange rates unavailable: other currencies are not included yet. Tap to retry.';
+
+  @override
   String get noAccounts => 'No accounts yet';
 
   @override

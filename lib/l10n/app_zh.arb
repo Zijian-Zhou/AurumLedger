@@ -90,6 +90,7 @@
   "typeStoredValue": "储值卡",
   "typeDebt": "借贷负债",
   "otherCurrencies": "其他货币",
+  "netWorthRateMissing": "暂时获取不到汇率，其他货币尚未计入。点此重试",
   "noAccounts": "还没有账户",
   "ledgers": "账本",
   "newLedger": "新建账本",

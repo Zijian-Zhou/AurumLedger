@@ -638,6 +638,12 @@ abstract class AppLocalizations {
   /// **'Other currencies'**
   String get otherCurrencies;
 
+  /// No description provided for @netWorthRateMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Exchange rates unavailable: other currencies are not included yet. Tap to retry.'**
+  String get netWorthRateMissing;
+
   /// No description provided for @noAccounts.
   ///
   /// In en, this message translates to:

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:accounting_app/data/fx/fx_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:accounting_app/core/database/financial_database.dart';
@@ -219,6 +221,8 @@ final approxTotalProvider = FutureProvider.autoDispose.family<int?, String>((
   final split = key.indexOf('|');
   final target = key.substring(0, split);
   final fx = ref.read(fxServiceProvider);
+  // Recomputed when the books change (a newly stored rate included).
+  ref.watch(revisionProvider);
   final today = DateTime.now();
   var total = 0;
   for (final part in key.substring(split + 1).split(',')) {
@@ -230,7 +234,13 @@ final approxTotalProvider = FutureProvider.autoDispose.family<int?, String>((
       continue;
     }
     final quote = await fx.quote(code, target, today);
-    if (quote == null) return null;
+    if (quote == null) {
+      // No rate yet (offline, or the network not ready at start-up): try
+      // again shortly rather than keeping the gap while the page is open.
+      final retry = Timer(const Duration(seconds: 70), ref.invalidateSelf);
+      ref.onDispose(retry.cancel);
+      return null;
+    }
     // Convert the magnitude so rounding is symmetric for negative balances.
     final converted = quote.convert(minor.abs());
     total += minor < 0 ? -converted : converted;
