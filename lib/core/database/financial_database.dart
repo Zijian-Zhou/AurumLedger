@@ -12,7 +12,7 @@ export 'package:accounting_app/core/domain/bookkeeping_models.dart';
 class FinancialDatabase {
   FinancialDatabase._(this._database);
 
-  static const schemaVersion = 4;
+  static const schemaVersion = 5;
   final CommonDatabase _database;
   int _transactionDepth = 0;
 
@@ -134,16 +134,19 @@ class FinancialDatabase {
     required int openingBalanceMinor,
     required DateTime openingDate,
     required DateTime now,
+    List<String> extraCurrencies = const <String>[],
   }) {
     Money.fromMinor(openingBalanceMinor, currency);
+    final main = CurrencyExponent.normalizeCurrency(currency);
     _database.execute(
-      'INSERT INTO account(id,ledger_id,name,type,currency,opening_balance_minor,opening_date,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)',
+      'INSERT INTO account(id,ledger_id,name,type,currency,extra_currencies,opening_balance_minor,opening_date,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
       <Object?>[
         id,
         ledgerId,
         name,
         type.value,
-        CurrencyExponent.normalizeCurrency(currency),
+        main,
+        _currencyList(main, extraCurrencies),
         openingBalanceMinor,
         _utc(openingDate),
         _utc(now),
@@ -636,14 +639,17 @@ class FinancialDatabase {
   }) {
     _inTransaction(() {
       final accountRows = _database.select(
-        'SELECT ledger_id,currency FROM account WHERE id=? AND archived=0',
+        'SELECT ledger_id,currency,extra_currencies FROM account WHERE id=? AND archived=0',
         <Object?>[accountId],
       );
       if (accountRows.isEmpty ||
-          accountRows.single['currency'] != statementBalance.currency) {
+          !_accountHolds(accountRows.single, statementBalance.currency)) {
         throw StateError('Reconciliation account/currency mismatch');
       }
-      final before = accountBalanceMinor(accountId);
+      final before = accountBalanceMinor(
+        accountId,
+        currency: statementBalance.currency,
+      );
       final variance = statementBalance.minorUnits - before;
       final ledgerId = accountRows.single['ledger_id']! as String;
       if (variance != 0) {
@@ -685,13 +691,22 @@ class FinancialDatabase {
     });
   }
 
-  int accountBalanceMinor(String accountId) {
-    final row = _database.select(
-      'SELECT a.opening_balance_minor + COALESCE(SUM(p.amount_minor),0) AS balance FROM account a LEFT JOIN (account_posting p JOIN financial_event e ON e.id=p.event_id AND e.deleted_at IS NULL) ON p.account_id=a.id WHERE a.id=? GROUP BY a.id',
+  /// Balance in [currency], the account's main currency by default.
+  int accountBalanceMinor(String accountId, {String? currency}) {
+    final account = _database.select(
+      'SELECT currency,COALESCE(opening_currency,currency) AS opening,opening_balance_minor FROM account WHERE id=?',
       <Object?>[accountId],
     );
-    if (row.isEmpty) throw StateError('Unknown account $accountId');
-    return row.single['balance']! as int;
+    if (account.isEmpty) throw StateError('Unknown account $accountId');
+    final code = currency ?? account.single['currency']! as String;
+    final opening = account.single['opening'] == code
+        ? account.single['opening_balance_minor']! as int
+        : 0;
+    final postings = _database.select(
+      'SELECT COALESCE(SUM(p.amount_minor),0) AS total FROM account_posting p JOIN financial_event e ON e.id=p.event_id AND e.deleted_at IS NULL WHERE p.account_id=? AND p.currency=?',
+      <Object?>[accountId, code],
+    );
+    return opening + (postings.single['total']! as int);
   }
 
   FinancialSummary summary({
@@ -799,24 +814,105 @@ class FinancialDatabase {
   };
 
   List<AccountView> listAccounts(String ledgerId) {
+    final balances = <String, Map<String, int>>{};
+    for (final row in _database.select(
+      '''
+SELECT account_id,currency,SUM(amount) AS balance FROM (
+  SELECT id AS account_id,COALESCE(opening_currency,currency) AS currency,opening_balance_minor AS amount
+  FROM account WHERE ledger_id=?
+  UNION ALL
+  SELECT p.account_id,p.currency,p.amount_minor
+  FROM account_posting p JOIN financial_event e ON e.id=p.event_id AND e.deleted_at IS NULL
+  WHERE p.ledger_id=?
+) GROUP BY account_id,currency''',
+      <Object?>[ledgerId, ledgerId],
+    )) {
+      (balances[row['account_id']! as String] ??=
+              <String, int>{})[row['currency']! as String] =
+          row['balance']! as int;
+    }
     return _database
         .select(
-          'SELECT a.id,a.ledger_id,a.name,a.type,a.currency,a.opening_balance_minor+COALESCE(SUM(p.amount_minor),0) AS balance FROM account a LEFT JOIN (account_posting p JOIN financial_event e ON e.id=p.event_id AND e.deleted_at IS NULL) ON p.account_id=a.id WHERE a.ledger_id=? AND a.archived=0 AND a.deleted_at IS NULL GROUP BY a.id ORDER BY a.sort_order,a.name,a.id',
+          'SELECT id,ledger_id,name,type,currency,extra_currencies FROM account WHERE ledger_id=? AND archived=0 AND deleted_at IS NULL ORDER BY sort_order,name,id',
           <Object?>[ledgerId],
         )
-        .map(
-          (row) => AccountView(
-            id: row['id']! as String,
+        .map((row) {
+          final id = row['id']! as String;
+          final main = row['currency']! as String;
+          final extra = _splitCurrencies(row['extra_currencies']! as String);
+          final held = balances[id] ?? const <String, int>{};
+          return AccountView(
+            id: id,
             ledgerId: row['ledger_id']! as String,
             name: row['name']! as String,
             type: AccountType.values.singleWhere(
               (type) => type.value == row['type'],
             ),
-            currency: row['currency']! as String,
-            balanceMinor: row['balance']! as int,
-          ),
-        )
+            currency: main,
+            extraCurrencies: extra,
+            balanceMinor: held[main] ?? 0,
+            balances: <String, int>{
+              main: held[main] ?? 0,
+              for (final code in extra) code: held[code] ?? 0,
+              // Currencies dropped from the list but still holding money.
+              for (final entry in held.entries)
+                if (entry.value != 0 && !extra.contains(entry.key))
+                  entry.key: entry.value,
+            },
+          );
+        })
         .toList(growable: false);
+  }
+
+  static List<String> _splitCurrencies(String value) => <String>[
+    for (final code in value.split(','))
+      if (code.trim().isNotEmpty) code.trim(),
+  ];
+
+  /// Sets an account's main and secondary currencies. Past entries keep
+  /// their own currency, so a currency that still has entries or the
+  /// opening balance cannot be removed (including a replaced main one).
+  void setAccountCurrencies(
+    String accountId, {
+    required String currency,
+    required List<String> extraCurrencies,
+    required DateTime now,
+  }) {
+    _inTransaction(() {
+      final rows = _database.select(
+        'SELECT currency,COALESCE(opening_currency,currency) AS opening,opening_balance_minor,extra_currencies FROM account WHERE id=? AND deleted_at IS NULL',
+        <Object?>[accountId],
+      );
+      if (rows.isEmpty) throw StateError('Unknown account');
+      final row = rows.single;
+      final main = CurrencyExponent.normalizeCurrency(currency);
+      final extra = <String>{
+        for (final code in extraCurrencies)
+          CurrencyExponent.normalizeCurrency(code),
+      }..remove(main);
+      final kept = <String>{main, ...extra};
+      final used = <String>{
+        for (final posting in _database.select(
+          'SELECT DISTINCT p.currency FROM account_posting p JOIN financial_event e ON e.id=p.event_id AND e.deleted_at IS NULL WHERE p.account_id=?',
+          <Object?>[accountId],
+        ))
+          posting['currency']! as String,
+        if (row['opening_balance_minor'] != 0) row['opening']! as String,
+      };
+      final dropped = used.difference(kept);
+      if (dropped.isNotEmpty) {
+        throw AccountCurrencyInUse(dropped.toList()..sort());
+      }
+      _database.execute(
+        'UPDATE account SET opening_currency=COALESCE(opening_currency,currency),currency=?,extra_currencies=?,revision=revision+1,updated_at=? WHERE id=?',
+        <Object?>[
+          main,
+          _currencyList(main, extra.toList()),
+          _utc(now),
+          accountId,
+        ],
+      );
+    });
   }
 
   List<CategoryView> listCategories(String ledgerId, EventKind kind) {
@@ -2225,18 +2321,23 @@ SELECT COUNT(*) AS count FROM (
     });
   }
 
+  static bool _accountHolds(Row account, String currency) =>
+      account['currency'] == currency ||
+      _splitCurrencies(account['extra_currencies']! as String)
+          .contains(currency);
+
   _AccountRecord _requireAccount(
     String accountId,
     String ledgerId,
     String currency,
   ) {
     final rows = _database.select(
-      'SELECT ledger_id,type,currency FROM account WHERE id=? AND archived=0',
+      'SELECT ledger_id,type,currency,extra_currencies FROM account WHERE id=? AND archived=0',
       <Object?>[accountId],
     );
     if (rows.isEmpty ||
         rows.single['ledger_id'] != ledgerId ||
-        rows.single['currency'] != currency) {
+        !_accountHolds(rows.single, currency)) {
       throw StateError('Account does not match ledger/currency');
     }
     final typeValue = rows.single['type']! as String;
@@ -2382,6 +2483,7 @@ SELECT COUNT(*) AS count FROM (
     2: _migration002,
     3: _migration003,
     4: _migration004,
+    5: _migration005,
   };
 
   /// DDL for one numbered migration; exposed so tests can build databases at
@@ -2638,6 +2740,15 @@ CREATE INDEX idx_event_fx_work ON financial_event(fx_pending,base_amount_minor);
 CREATE INDEX idx_fx_rate_pair ON fx_rate(from_currency,to_currency,retrieved_at);
 """;
 
+/// Multi-currency accounts: secondary currencies per account, and the
+/// currency of the opening balance once the main currency has changed (null
+/// means the account's currency).
+const _migration005 = r"""
+ALTER TABLE account ADD COLUMN extra_currencies TEXT NOT NULL DEFAULT '';
+ALTER TABLE account ADD COLUMN opening_currency TEXT CHECK(opening_currency IS NULL OR length(opening_currency)=3);
+CREATE INDEX idx_posting_account_currency ON account_posting(account_id,currency);
+""";
+
 const _migration003 = r"""
 CREATE TABLE import_batch(
   id TEXT PRIMARY KEY,
@@ -2655,3 +2766,14 @@ ALTER TABLE financial_event ADD COLUMN import_batch_id TEXT REFERENCES import_ba
 CREATE INDEX idx_event_import_batch ON financial_event(import_batch_id);
 CREATE INDEX idx_import_batch_ledger ON import_batch(ledger_id,created_at);
 """;
+
+/// Thrown when removing account currencies that still have entries.
+class AccountCurrencyInUse implements Exception {
+  const AccountCurrencyInUse(this.currencies);
+
+  final List<String> currencies;
+
+  @override
+  String toString() =>
+      'Currencies still used by entries: ${currencies.join(', ')}';
+}

@@ -320,11 +320,18 @@ class ImportRowResult {
 
 /// An account the import will create.
 class NewAccount {
-  const NewAccount(this.name, this.type, this.currency);
+  NewAccount(this.name, this.type, this.currency);
 
   final String name;
   final AccountType type;
+
+  /// Main currency: the first one its rows use.
   final String currency;
+
+  /// Further currencies its rows use, in order of appearance.
+  final List<String> extraCurrencies = <String>[];
+
+  List<String> get currencies => <String>[currency, ...extraCurrencies];
 }
 
 /// A category the import will create (optionally under a parent).
@@ -393,18 +400,38 @@ class ImportPlanner {
       return row[index].trim();
     }
 
-    // Unifies currency/type for accounts that do not exist yet, so the first
-    // row that mentions a new account decides its type and currency.
-    ({AccountType type, String currency})? accountInfo(String key) {
+    // Unifies type for accounts that do not exist yet, so the first row that
+    // mentions a new account decides its type and main currency; later
+    // currencies become its other currencies. Existing accounts accept only
+    // the currencies they hold.
+    ({AccountType type, String currency, List<String> currencies, bool isNew})?
+    accountInfo(String key) {
       final existing = accounts[key];
       if (existing != null) {
-        return (type: existing.type, currency: existing.currency);
+        return (
+          type: existing.type,
+          currency: existing.currency,
+          currencies: existing.currencies,
+          isNew: false,
+        );
       }
       final pending = newAccounts[key];
       if (pending != null) {
-        return (type: pending.type, currency: pending.currency);
+        return (
+          type: pending.type,
+          currency: pending.currency,
+          currencies: pending.currencies,
+          isNew: true,
+        );
       }
       return null;
+    }
+
+    void addCurrency(String key, String currency) {
+      final pending = newAccounts[key];
+      if (pending != null && !pending.currencies.contains(currency)) {
+        pending.extraCurrencies.add(currency);
+      }
     }
 
     for (var index = 0; index < source.rows.length; index++) {
@@ -456,7 +483,9 @@ class ImportPlanner {
       final currency = columnCurrency.isNotEmpty
           ? columnCurrency
           : (known?.currency ?? ledger.baseCurrency);
-      if (known != null && known.currency != currency) {
+      if (known != null &&
+          !known.isNew &&
+          !known.currencies.contains(currency)) {
         results.add(fail(ImportIssue.currencyMismatch));
         continue;
       }
@@ -514,7 +543,14 @@ class ImportPlanner {
             toKnown?.type ??
             _accountTypeOf(cell(row, ImportField.toAccountType)) ??
             _guessType(toName);
-        final toCurrency = toKnown?.currency ?? currency;
+        // Received in the transfer's currency when the destination holds it
+        // (or will be created with it), else in its main currency.
+        final toCurrency =
+            toKnown == null ||
+                toKnown.currencies.contains(currency) ||
+                toKnown.isNew
+            ? currency
+            : toKnown.currency;
         final feeText = cell(row, ImportField.fee);
         if (feeText.isNotEmpty) {
           final parsedFee = AmountText.parseMinor(feeText, currency);
@@ -546,6 +582,8 @@ class ImportPlanner {
         }
         if (toKnown == null) {
           newAccounts[toKey] = NewAccount(toName, toType, toCurrency);
+        } else {
+          addCurrency(toKey, toCurrency);
         }
       }
       if (known == null) {
@@ -554,6 +592,8 @@ class ImportPlanner {
           accountType,
           currency,
         );
+      } else {
+        addCurrency(accountKey, currency);
       }
 
       // --- category -----------------------------------------------------------

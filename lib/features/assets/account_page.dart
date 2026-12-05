@@ -37,9 +37,6 @@ class AccountPage extends ConsumerWidget {
           accountId: accountId,
           limit: 500,
         );
-    final shown = account.type.isLiability
-        ? -account.balanceMinor
-        : account.balanceMinor;
     return Scaffold(
       appBar: AppBar(
         title: Text(account.name),
@@ -87,15 +84,15 @@ class AccountPage extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
-                              '${accountTypeLabel(l10n, account.type)} · ${account.currency}',
+                              '${accountTypeLabel(l10n, account.type)} · ${account.currencies.join(' · ')}',
                               style: theme.textTheme.labelLarge?.copyWith(
                                 color: palette.muted,
                               ),
                             ),
-                            Amount(
-                              shown,
-                              account.currency,
-                              key: const Key('account-balance'),
+                            AccountBalance(
+                              account,
+                              amountKey: const Key('account-balance'),
+                              alignEnd: false,
                               style: theme.textTheme.headlineMedium?.copyWith(
                                 fontWeight: FontWeight.w600,
                               ),
@@ -134,50 +131,78 @@ class AccountPage extends ConsumerWidget {
     AccountView account,
   ) async {
     final l10n = context.l10n;
-    final current = account.type.isLiability
-        ? -account.balanceMinor
-        : account.balanceMinor;
+    int shown(String code) {
+      final minor = account.balanceIn(code);
+      return account.type.isLiability ? -minor : minor;
+    }
+
+    var currency = account.currency;
     final controller = TextEditingController(
-      text: MoneyFormat.plain(current, account.currency),
+      text: MoneyFormat.plain(shown(currency), currency),
     );
-    final result = await showDialog<int>(
+    final result = await showDialog<(String, int)>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.adjustBalance),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(l10n.adjustBalanceHint),
-            const SizedBox(height: 16),
-            TextField(
-              key: const Key('adjust-balance'),
-              controller: controller,
-              autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-                signed: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text(l10n.adjustBalance),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(l10n.adjustBalanceHint),
+              if (account.balances.length > 1) ...<Widget>[
+                const SizedBox(height: 16),
+                Text(l10n.balanceInCurrency),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: <Widget>[
+                    for (final code in account.balances.keys)
+                      ChoiceChip(
+                        key: Key('adjust-currency-$code'),
+                        label: Text(code),
+                        selected: code == currency,
+                        onSelected: (_) => setState(() {
+                          currency = code;
+                          controller.text = MoneyFormat.plain(
+                            shown(code),
+                            code,
+                          );
+                        }),
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 16),
+              TextField(
+                key: const Key('adjust-balance'),
+                controller: controller,
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                  signed: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: l10n.newBalance,
+                  prefixText: MoneyFormat.symbol(currency),
+                ),
               ),
-              decoration: InputDecoration(
-                labelText: l10n.newBalance,
-                prefixText: MoneyFormat.symbol(account.currency),
-              ),
+            ],
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () {
+                final value = parseMinor(controller.text, currency);
+                if (value != null) Navigator.of(context).pop((currency, value));
+              },
+              child: Text(l10n.confirm),
             ),
           ],
         ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () {
-              final value = parseMinor(controller.text, account.currency);
-              if (value != null) Navigator.of(context).pop(value);
-            },
-            child: Text(l10n.confirm),
-          ),
-        ],
       ),
     );
     // Not disposed here: the dialog's field may still be animating out.
@@ -187,9 +212,9 @@ class AccountPage extends ConsumerWidget {
           .read(storeProvider)
           .reconcile(
             accountId: account.id,
-            currency: account.currency,
+            currency: result.$1,
             // Liabilities are displayed as negative amounts owed.
-            balanceMinor: account.type.isLiability ? -result : result,
+            balanceMinor: account.type.isLiability ? -result.$2 : result.$2,
           );
       showToast(context, l10n.saved);
     } on Object catch (error) {

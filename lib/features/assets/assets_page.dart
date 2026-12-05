@@ -23,19 +23,21 @@ class AssetsPage extends ConsumerWidget {
     var assets = 0;
     var liabilities = 0;
     final otherCurrencies = <String, int>{};
+    // Each currency an account holds counts on its own; only the ledger's
+    // main currency adds into the headline figures.
     for (final account in accounts) {
-      if (account.currency != base) {
-        otherCurrencies[account.currency] =
-            (otherCurrencies[account.currency] ?? 0) +
-            (account.type.isLiability
-                ? -account.balanceMinor
-                : account.balanceMinor);
-        continue;
-      }
-      if (account.type.isLiability) {
-        liabilities += account.balanceMinor;
-      } else {
-        assets += account.balanceMinor;
+      for (final MapEntry(key: code, value: balance)
+          in account.balances.entries) {
+        if (code != base) {
+          if (balance == 0) continue;
+          otherCurrencies[code] =
+              (otherCurrencies[code] ?? 0) +
+              (account.type.isLiability ? -balance : balance);
+        } else if (account.type.isLiability) {
+          liabilities += balance;
+        } else {
+          assets += balance;
+        }
       }
     }
 
@@ -159,15 +161,20 @@ class AssetsPage extends ConsumerWidget {
                             : palette.gold,
                       ),
                       title: Text(account.name),
-                      subtitle: Text(
-                        '${accountTypeLabel(l10n, account.type)} · ${account.currency}',
-                        style: TextStyle(color: palette.muted),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            '${accountTypeLabel(l10n, account.type)} · ${account.currencies.join(' · ')}',
+                            style: TextStyle(color: palette.muted),
+                          ),
+                          if (account.balances.length > 1)
+                            AccountCurrencyBalances(account),
+                        ],
                       ),
-                      trailing: Amount(
-                        account.type.isLiability
-                            ? -account.balanceMinor
-                            : account.balanceMinor,
-                        account.currency,
+                      trailing: AccountBalance(
+                        account,
+                        breakdown: false,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),

@@ -50,9 +50,13 @@ class _EntryPageState extends ConsumerState<EntryPage> {
   late AmountExpression _received;
   late AmountExpression _fee;
 
-  /// Currency the amount is typed in when it differs from the account's
-  /// (multi-currency ledgers); null means the account currency.
+  /// Currency the amount is typed in when it differs from the account's main
+  /// one: recorded as is when the account holds it, else converted. Null
+  /// means the account's main currency.
   String? _enteredCurrency;
+
+  /// Currency a transfer's destination receives, when picked explicitly.
+  String? _toCurrency;
   FxQuote? _quote;
   Future<FxQuote?>? _quoteFuture;
   int _quoteSeq = 0;
@@ -136,8 +140,7 @@ class _EntryPageState extends ConsumerState<EntryPage> {
             entry.enteredAmountMinor!.abs(),
             entered,
           );
-        } else if (entry.currency == _currencyOf(_accountId) ||
-            _currencyOptions.contains(entry.currency)) {
+        } else if (_currencyOptions.contains(entry.currency)) {
           _enteredCurrency = entry.currency == _currencyOf(_accountId)
               ? null
               : entry.currency;
@@ -176,6 +179,10 @@ class _EntryPageState extends ConsumerState<EntryPage> {
       final targetCurrency = outgoing ? entry.counterCurrency! : entry.currency;
       _amount = AmountExpression.fromMinor(sourceMinor, sourceCurrency);
       _received = AmountExpression.fromMinor(targetMinor, targetCurrency);
+      if (sourceCurrency != _currencyOf(_accountId)) {
+        _enteredCurrency = sourceCurrency;
+      }
+      _toCurrency = targetCurrency;
       _fee = AmountExpression.fromMinor(entry.feeMinor ?? 0, sourceCurrency);
       _showFee = (entry.feeMinor ?? 0) > 0;
     } else {
@@ -200,6 +207,10 @@ class _EntryPageState extends ConsumerState<EntryPage> {
         }
       } else {
         _amount = AmountExpression.fromMinor(entry.amountMinor, entry.currency);
+        // Recorded in one of the account's other currencies.
+        if (entry.currency != _currencyOf(_accountId)) {
+          _enteredCurrency = entry.currency;
+        }
       }
     }
   }
@@ -212,6 +223,32 @@ class _EntryPageState extends ConsumerState<EntryPage> {
     super.dispose();
   }
 
+  AccountView? _accountOf(String? accountId) =>
+      ref.read(allAccountsProvider).where((a) => a.id == accountId).firstOrNull;
+
+  /// The currency the source account posts in: the typed currency when the
+  /// account holds it, otherwise its main currency (the amount is then
+  /// converted).
+  String? get _postCurrency {
+    final account = _accountOf(_accountId);
+    if (account == null) return null;
+    final entered = _enteredCurrency;
+    return entered != null && account.holds(entered)
+        ? entered
+        : account.currency;
+  }
+
+  /// Currency a transfer's destination receives: the one chosen, else the
+  /// source currency when the destination holds it, else its main currency.
+  String? get _receiveCurrency {
+    final target = _accountOf(_toAccountId);
+    if (target == null) return null;
+    final chosen = _toCurrency;
+    if (chosen != null && target.holds(chosen)) return chosen;
+    final source = _postCurrency;
+    return source != null && target.holds(source) ? source : target.currency;
+  }
+
   String? _currencyOf(String? accountId) => ref
       .read(allAccountsProvider)
       .where((a) => a.id == accountId)
@@ -220,20 +257,24 @@ class _EntryPageState extends ConsumerState<EntryPage> {
 
   bool get _isTransfer => _kind == EventKind.transferOut;
 
-  /// Typed in a currency other than the account's: converted on save.
+  /// Typed in a currency the account does not hold: converted into its
+  /// main currency on save.
   bool get _foreign {
-    final account = _currencyOf(_accountId);
+    final account = _accountOf(_accountId);
+    final entered = _enteredCurrency;
     return !_isTransfer &&
-        _enteredCurrency != null &&
+        entered != null &&
         account != null &&
-        _enteredCurrency != account;
+        !account.holds(entered);
   }
 
-  /// Currencies offered for typing: the ledger's plus the account's own.
+  /// Currencies offered for typing: the account's own (recorded as is) plus
+  /// the ledger's (converted). Transfers move only what the account holds.
   List<String> get _currencyOptions {
+    final account = _accountOf(_accountId);
+    if (_isTransfer) return account?.currencies ?? const <String>[];
     final ledger = ref.read(currentLedgerProvider);
-    final account = _currencyOf(_accountId);
-    return <String>{...?ledger?.currencies, ?account}.toList();
+    return <String>{...?account?.currencies, ...?ledger?.currencies}.toList();
   }
 
   /// Fetches the rate for the current currency pair and date; a manual rate
@@ -285,8 +326,8 @@ class _EntryPageState extends ConsumerState<EntryPage> {
   }
 
   bool get _crossCurrency {
-    final from = _currencyOf(_accountId);
-    final to = _currencyOf(_toAccountId);
+    final from = _postCurrency;
+    final to = _receiveCurrency;
     return _isTransfer && from != null && to != null && from != to;
   }
 
@@ -320,15 +361,22 @@ class _EntryPageState extends ConsumerState<EntryPage> {
   /// Re-bases expressions when the source/target account currency changes so
   /// precision limits match the new currency.
   void _rebase() {
-    if (_isTransfer) _enteredCurrency = null;
-    final account = _currencyOf(_accountId);
-    final from = _enteredCurrency ?? account;
-    final to = _currencyOf(_toAccountId) ?? account;
+    final source = _accountOf(_accountId);
+    // Transfers move money in a currency the source account holds.
+    if (_isTransfer &&
+        _enteredCurrency != null &&
+        !(source?.holds(_enteredCurrency!) ?? false)) {
+      _enteredCurrency = null;
+    }
+    if (_enteredCurrency == source?.currency) _enteredCurrency = null;
+    final post = _postCurrency;
+    final from = _enteredCurrency ?? post;
+    final to = _receiveCurrency ?? post;
     if (from != null && from != _amount.currency) {
       _amount = _reExpress(_amount, from);
     }
-    if (account != null && account != _fee.currency) {
-      _fee = AmountExpression.fromMinor(_fee.evaluateMinor() ?? 0, account);
+    if (post != null && post != _fee.currency) {
+      _fee = AmountExpression.fromMinor(_fee.evaluateMinor() ?? 0, post);
     }
     if (to != null && to != _received.currency) {
       _received = AmountExpression.fromMinor(0, to);
@@ -423,6 +471,8 @@ class _EntryPageState extends ConsumerState<EntryPage> {
       toAmountMinor: received,
       feeMinor: fee < 0 ? 0 : fee,
       note: _note.text,
+      currency: _postCurrency,
+      toCurrency: _isTransfer ? _receiveCurrency : null,
     );
     final store = ref.read(storeProvider);
     try {
@@ -439,7 +489,7 @@ class _EntryPageState extends ConsumerState<EntryPage> {
       return;
     }
     // Base amounts and provisional rates are settled in the background.
-    if (quote != null || _currencyOf(_accountId) != _ledgerBase) {
+    if (quote != null || _postCurrency != _ledgerBase) {
       ref.read(fxServiceProvider).settle().ignore();
     }
     HapticFeedback.mediumImpact();
@@ -653,10 +703,7 @@ class _EntryPageState extends ConsumerState<EntryPage> {
         .where((c) => c.id == category?.parentId)
         .firstOrNull
         ?.name;
-    final showCurrency =
-        !_isTransfer &&
-        (ref.watch(currentLedgerProvider)?.isMultiCurrency ?? false) &&
-        _currencyOptions.length > 1;
+    final showCurrency = _currencyOptions.length > 1;
     return Material(
       color: palette.card,
       shape: const RoundedRectangleBorder(
@@ -862,7 +909,25 @@ class _EntryPageState extends ConsumerState<EntryPage> {
         if (_toAccountId == selected) _toAccountId = null;
       } else {
         _toAccountId = selected;
+        _toCurrency = null;
       }
+      _rebase();
+    });
+  }
+
+  Future<void> _pickReceiveCurrency() async {
+    final target = _accountOf(_toAccountId);
+    if (target == null) return;
+    final picked = await showSelectSheet<String>(
+      context,
+      title: context.l10n.currency,
+      options: currencyOptions(context, target.currencies),
+      selected: _receiveCurrency ?? '',
+    );
+    final selected = picked?.$1;
+    if (selected == null || !mounted) return;
+    setState(() {
+      _toCurrency = selected;
       _rebase();
     });
   }
@@ -885,6 +950,7 @@ class _EntryPageState extends ConsumerState<EntryPage> {
           account: from,
           ledgerName: ledgers.length > 1 ? ledgerName(from) : null,
           amount: _amount,
+          currency: _postCurrency,
           active: _field == _Field.amount,
           onTapAccount: () => _pickAccount(source: true),
           onTapAmount: () => setState(() => _field = _Field.amount),
@@ -901,8 +967,13 @@ class _EntryPageState extends ConsumerState<EntryPage> {
                 ? null
                 : () => setState(() {
                     final swap = _accountId;
+                    final post = _postCurrency;
+                    final received = _receiveCurrency;
                     _accountId = _toAccountId;
                     _toAccountId = swap;
+                    // Keep the currencies with their accounts.
+                    _enteredCurrency = received;
+                    _toCurrency = post;
                     _rebase();
                   }),
             icon: const Icon(Icons.swap_vert_rounded),
@@ -913,6 +984,10 @@ class _EntryPageState extends ConsumerState<EntryPage> {
           account: to,
           ledgerName: ledgers.length > 1 ? ledgerName(to) : null,
           amount: _crossCurrency ? _received : null,
+          currency: _receiveCurrency,
+          onTapCurrency: (to?.isMultiCurrency ?? false)
+              ? _pickReceiveCurrency
+              : null,
           active: _field == _Field.received,
           onTapAccount: () => _pickAccount(source: false),
           onTapAmount: _crossCurrency
@@ -1160,10 +1235,15 @@ class _CategoryGrid extends ConsumerWidget {
 
 /// Shows the typing currency; opens the currency picker.
 class _CurrencyButton extends StatelessWidget {
-  const _CurrencyButton({required this.code, required this.onTap});
+  const _CurrencyButton({
+    required this.code,
+    required this.onTap,
+    this.buttonKey = const Key('entry-currency'),
+  });
 
   final String code;
   final VoidCallback onTap;
+  final Key buttonKey;
 
   @override
   Widget build(BuildContext context) {
@@ -1172,7 +1252,7 @@ class _CurrencyButton extends StatelessWidget {
       color: palette.cardHigh,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
-        key: const Key('entry-currency'),
+        key: buttonKey,
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Padding(
@@ -1520,10 +1600,18 @@ class _AccountCard extends StatelessWidget {
     required this.onTapAccount,
     required this.onTapAmount,
     this.ledgerName,
+    this.currency,
+    this.onTapCurrency,
   });
 
   final String caption;
   final AccountView? account;
+
+  /// The account currency this side of the transfer uses.
+  final String? currency;
+
+  /// Picks [currency] when the account holds several.
+  final VoidCallback? onTapCurrency;
   final String? ledgerName;
   final AmountExpression? amount;
   final bool active;
@@ -1581,8 +1669,10 @@ class _AccountCard extends StatelessWidget {
                               <String>[
                                 ?ledgerName,
                                 MoneyFormat.format(
-                                  account!.balanceMinor,
-                                  account!.currency,
+                                  account!.balanceIn(
+                                    currency ?? account!.currency,
+                                  ),
+                                  currency ?? account!.currency,
                                 ),
                               ].join(' · '),
                               style: theme.textTheme.bodySmall?.copyWith(
@@ -1596,6 +1686,12 @@ class _AccountCard extends StatelessWidget {
                 ),
               ),
             ),
+            if (onTapCurrency != null && currency != null)
+              _CurrencyButton(
+                code: currency!,
+                onTap: onTapCurrency!,
+                buttonKey: const Key('transfer-to-currency'),
+              ),
             if (amount != null)
               InkWell(
                 borderRadius: BorderRadius.circular(12),

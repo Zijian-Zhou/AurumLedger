@@ -37,6 +37,15 @@ String seedSampleData(BookStore store, {required bool chinese}) {
     currency: 'GBP',
     openingBalanceMinor: 1250000,
   );
+  // A multi-currency account: each currency keeps its own balance.
+  final wise = store.createAccount(
+    ledgerId: ledgerId,
+    name: 'Wise',
+    type: AccountType.bank,
+    currency: 'GBP',
+    extraCurrencies: const <String>['CNY', 'USD'],
+    openingBalanceMinor: 45000,
+  );
 
   String category(EventKind kind, String icon) =>
       db.listCategories(ledgerId, kind).firstWhere((c) => c.icon == icon).id;
@@ -138,5 +147,28 @@ String seedSampleData(BookStore store, {required bool chinese}) {
       );
     }
   }
+  store
+    ..addEntry(
+      EntryDraft(
+        kind: EventKind.income,
+        amountMinor: 298000,
+        currency: 'CNY',
+        accountId: wise,
+        date: today.subtract(const Duration(days: 12)),
+        categoryId: category(EventKind.income, 'sidejob'),
+        note: chinese ? '稿费' : 'Freelance',
+      ),
+    )
+    ..addEntry(
+      EntryDraft(
+        kind: EventKind.expense,
+        amountMinor: 6800,
+        currency: 'CNY',
+        accountId: wise,
+        date: today.subtract(const Duration(days: 2)),
+        categoryId: category(EventKind.expense, 'food'),
+        note: chinese ? '火锅' : 'Hotpot',
+      ),
+    );
   return ledgerId;
 }

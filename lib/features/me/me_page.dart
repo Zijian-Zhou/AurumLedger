@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-const appVersion = '0.6.2';
+const appVersion = '0.6.3';
 
 class MePage extends ConsumerWidget {
   const MePage({super.key});

@@ -22,6 +22,8 @@ class EntryDraft {
     this.enteredCurrency,
     this.fxRate,
     this.fxPending = false,
+    this.currency,
+    this.toCurrency,
   });
 
   /// [EventKind.expense], [EventKind.income] or [EventKind.transferOut].
@@ -48,6 +50,14 @@ class EntryDraft {
 
   /// [fxRate] is the last known rate (offline); recomputed when online.
   final bool fxPending;
+
+  /// Which of the account's currencies [amountMinor] (and the fee) is in;
+  /// null means the account's main currency.
+  final String? currency;
+
+  /// Currency received by a transfer's destination account; null picks the
+  /// source currency when the destination holds it, else its main currency.
+  final String? toCurrency;
 }
 
 /// Application facade over [FinancialDatabase]: generates ids, local dates and
@@ -162,6 +172,7 @@ class BookStore {
     required AccountType type,
     required String currency,
     int openingBalanceMinor = 0,
+    List<String> extraCurrencies = const <String>[],
   }) {
     final at = now();
     final id = _uuid.v4();
@@ -171,12 +182,30 @@ class BookStore {
       name: name.trim(),
       type: type,
       currency: currency,
+      extraCurrencies: extraCurrencies,
       openingBalanceMinor: openingBalanceMinor,
       openingDate: at,
       now: at,
     );
     onChanged();
     return id;
+  }
+
+  /// Changes an account's main and secondary currencies; past entries keep
+  /// their currency. Throws [AccountCurrencyInUse] when removing a currency
+  /// that still has entries.
+  void setAccountCurrencies(
+    String id, {
+    required String currency,
+    required List<String> extraCurrencies,
+  }) {
+    database.setAccountCurrencies(
+      id,
+      currency: currency,
+      extraCurrencies: extraCurrencies,
+      now: now(),
+    );
+    onChanged();
   }
 
   void updateAccount({
@@ -330,7 +359,10 @@ class BookStore {
           newEventId: newId,
           accountId: draft.accountId,
           kind: draft.kind,
-          amount: Money.fromMinor(draft.amountMinor, account.currency),
+          amount: Money.fromMinor(
+            draft.amountMinor,
+            _postCurrency(draft, account),
+          ),
           occurredAt: at,
           localDate: Dates.key(draft.date),
           timezone: at.timeZoneName,
@@ -373,6 +405,14 @@ class BookStore {
           : entry.counterAmountMinor,
       feeMinor: entry.feeMinor ?? 0,
       note: entry.note,
+      currency: entry.kind == EventKind.transferIn
+          ? entry.counterCurrency
+          : entry.currency,
+      toCurrency: !entry.isTransfer
+          ? null
+          : entry.kind == EventKind.transferIn
+          ? entry.currency
+          : entry.counterCurrency,
     );
     return addEntry(draft);
   }
@@ -391,7 +431,8 @@ class BookStore {
         : _occurredAt(draft.date, keepTime);
     final localDate = Dates.key(draft.date);
     final id = _uuid.v4();
-    final money = Money.fromMinor(draft.amountMinor, account.currency);
+    final currency = _postCurrency(draft, account);
+    final money = Money.fromMinor(draft.amountMinor, currency);
     switch (draft.kind) {
       case EventKind.expense:
         database.recordExpense(
@@ -423,7 +464,13 @@ class BookStore {
           _liabilityMovement(id, account, target, draft, at, localDate);
           return id;
         }
-        final received = target.currency == account.currency
+        final toCurrency =
+            draft.toCurrency ??
+            (target.holds(currency) ? currency : target.currency);
+        if (!target.holds(toCurrency)) {
+          throw StateError('Account does not hold $toCurrency');
+        }
+        final received = toCurrency == currency
             ? draft.amountMinor
             : (draft.toAmountMinor ?? 0);
         if (received <= 0) {
@@ -438,19 +485,14 @@ class BookStore {
           sourceAmount: money,
           destinationLedgerId: target.ledgerId,
           destinationAccountId: target.id,
-          destinationAmount: Money.fromMinor(received, target.currency),
-          exactRate: _rate(
-            draft.amountMinor,
-            account.currency,
-            received,
-            target.currency,
-          ),
+          destinationAmount: Money.fromMinor(received, toCurrency),
+          exactRate: _rate(draft.amountMinor, currency, received, toCurrency),
           occurredAt: at,
           localDate: localDate,
           timezone: at.timeZoneName,
           feeEventId: draft.feeMinor > 0 ? _uuid.v4() : null,
           fee: draft.feeMinor > 0
-              ? Money.fromMinor(draft.feeMinor, account.currency)
+              ? Money.fromMinor(draft.feeMinor, currency)
               : null,
           note: draft.note,
         );
@@ -472,8 +514,10 @@ class BookStore {
     DateTime at,
     String localDate,
   ) {
+    final currency = _postCurrency(draft, source);
     if (source.ledgerId != target.ledgerId ||
-        source.currency != target.currency) {
+        !target.holds(currency) ||
+        (draft.toCurrency != null && draft.toCurrency != currency)) {
       throw StateError(
         'Card and loan payments must stay within one ledger and currency',
       );
@@ -481,7 +525,7 @@ class BookStore {
     if (draft.feeMinor > 0) {
       throw StateError('Fees are not supported on card or loan payments');
     }
-    final money = Money.fromMinor(draft.amountMinor, source.currency);
+    final money = Money.fromMinor(draft.amountMinor, currency);
     if (!source.type.isLiability && target.type == AccountType.credit) {
       database.recordCardRepayment(
         eventId: id,
@@ -557,6 +601,7 @@ class BookStore {
           name: account.name.trim(),
           type: account.type,
           currency: account.currency,
+          extraCurrencies: account.extraCurrencies,
           openingBalanceMinor: 0,
           openingDate: at,
           now: at,
@@ -645,6 +690,7 @@ class BookStore {
           toAmountMinor: entry.toAmountMinor,
           feeMinor: entry.feeMinor,
           note: entry.note,
+          currency: entry.currency,
         );
         final id = _insert(draft);
         database.markImported(
@@ -684,7 +730,7 @@ class BookStore {
     final entered = draft.enteredCurrency;
     if (draft.kind == EventKind.transferOut ||
         entered == null ||
-        entered == account.currency ||
+        entered == _postCurrency(draft, account) ||
         draft.enteredMinor == null) {
       return;
     }
@@ -700,6 +746,15 @@ class BookStore {
       baseMinor: entered == base ? draft.enteredMinor : null,
       pending: draft.fxPending,
     );
+  }
+
+  /// The account currency a draft posts in; it must be one the account holds.
+  static String _postCurrency(EntryDraft draft, AccountView account) {
+    final currency = draft.currency ?? account.currency;
+    if (!account.holds(currency)) {
+      throw StateError('Account does not hold $currency');
+    }
+    return currency;
   }
 
   AccountView _account(String id) {

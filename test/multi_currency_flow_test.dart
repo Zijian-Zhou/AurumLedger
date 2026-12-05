@@ -119,4 +119,84 @@ void main() {
     );
     expect(db.readPreferences()['home_by_currency'], 'true');
   });
+
+  testWidgets(
+    'an account holds a second currency, recorded without conversion',
+    (tester) async {
+      tester.view.physicalSize = const Size(1170, 2532);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            fxClientProvider.overrideWithValue(rates),
+          ],
+          child: const AurumApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('welcome-locale-en')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('onboarding-start')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('currency-GBP')));
+      await tester.tap(find.byKey(const Key('onboarding-next')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('onboarding-finish')));
+      await tester.pumpAndSettle();
+      final ledger = db.listLedgers().single;
+      final account = db.listAccounts(ledger.id).single;
+
+      // Add CNY to the account from its page.
+      await tester.tap(find.text('Assets').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key('account-${account.name}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Show menu'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('extra-currency-CNY')));
+      await tester.tap(find.byKey(const Key('extra-currency-CNY')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('account-save')));
+      await tester.tap(find.byKey(const Key('account-save')));
+      await tester.pumpAndSettle();
+      expect(db.listAccounts(ledger.id).single.currencies, <String>[
+        'GBP',
+        'CNY',
+      ]);
+
+      // Record ¥50 in that account: it goes straight into the CNY balance.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Home').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('quick-entry-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('entry-currency')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('select-CNY')));
+      await tester.pumpAndSettle();
+      await keys(tester, '5 0');
+      await tester.tap(find.byKey(const Key('category-Dining')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('≈'), findsNothing); // no conversion line
+      await tester.tap(find.byKey(const Key('entry-save')));
+      await tester.pumpAndSettle();
+
+      final view = db.listAccounts(ledger.id).single;
+      expect(view.balances['CNY'], -5000);
+      expect(view.balanceMinor, 0);
+      final entry = db.listEntries(ledgerIds: <String>[ledger.id]).single;
+      expect(entry.currency, 'CNY');
+      expect(entry.enteredCurrency, isNull);
+
+      // The Assets list shows each currency's balance.
+      await tester.tap(find.text('Assets').last);
+      await tester.pumpAndSettle();
+      expect(find.byKey(Key('balance-${account.name}-CNY')), findsOneWidget);
+    },
+  );
 }

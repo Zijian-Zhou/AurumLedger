@@ -190,7 +190,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
                       color: palette.gold,
                     ),
                     label: Text(
-                      '${account.name} · ${accountTypeLabel(l10n, account.type)} · ${account.currency}',
+                      '${account.name} · ${accountTypeLabel(l10n, account.type)} · ${account.currencies.join(' · ')}',
                     ),
                   ),
                 for (final category in plan.newCategories)

@@ -387,5 +387,11 @@
   "deleteLedgerTitle": "Delete ledger?",
   "deleteLedgerBody": "“{name}” and all its entries, accounts and categories will be deleted. This cannot be undone.",
   "@deleteLedgerBody": {"placeholders": {"name": {"type": "String"}}},
-  "ledgerDeleted": "Ledger deleted"
+  "ledgerDeleted": "Ledger deleted",
+  "accountCurrenciesHint": "Optional. Entries in these currencies go straight into their own balance, without conversion.",
+  "accountMainChangeNote": "{from} stays as an other currency. Past entries keep their own currency.",
+  "@accountMainChangeNote": {"placeholders": {"from": {"type": "String"}}},
+  "accountCurrencyInUse": "{currencies} still has entries in this account and can't be removed.",
+  "@accountCurrencyInUse": {"placeholders": {"currencies": {"type": "String"}}},
+  "balanceInCurrency": "Balance in"
 }

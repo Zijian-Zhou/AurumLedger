@@ -93,14 +93,37 @@ class AccountView {
     required this.type,
     required this.currency,
     required this.balanceMinor,
+    this.extraCurrencies = const <String>[],
+    this.balances = const <String, int>{},
   });
 
   final String id;
   final String ledgerId;
   final String name;
   final AccountType type;
+
+  /// Main currency: the default for new entries and the account's total.
   final String currency;
+
+  /// Balance held in [currency].
   final int balanceMinor;
+
+  /// Other currencies the account holds; never the main one.
+  final List<String> extraCurrencies;
+
+  /// Balance per currency for every currency with a balance or listed in
+  /// [currencies], main currency first.
+  final Map<String, int> balances;
+
+  bool get isMultiCurrency => extraCurrencies.isNotEmpty;
+
+  List<String> get currencies => <String>[currency, ...extraCurrencies];
+
+  bool holds(String code) => code == currency || extraCurrencies.contains(code);
+
+  /// Balance in [code], zero when none.
+  int balanceIn(String code) =>
+      code == currency ? balanceMinor : (balances[code] ?? 0);
 }
 
 class CategoryView {

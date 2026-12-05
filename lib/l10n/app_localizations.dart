@@ -1609,6 +1609,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ledger deleted'**
   String get ledgerDeleted;
+
+  /// No description provided for @accountCurrenciesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional. Entries in these currencies go straight into their own balance, without conversion.'**
+  String get accountCurrenciesHint;
+
+  /// No description provided for @accountMainChangeNote.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} stays as an other currency. Past entries keep their own currency.'**
+  String accountMainChangeNote(String from);
+
+  /// No description provided for @accountCurrencyInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'{currencies} still has entries in this account and can\'t be removed.'**
+  String accountCurrencyInUse(String currencies);
+
+  /// No description provided for @balanceInCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance in'**
+  String get balanceInCurrency;
 }
 
 class _AppLocalizationsDelegate

@@ -251,5 +251,9 @@
   "iconGroupOther": "其他",
   "deleteLedgerTitle": "删除账本？",
   "deleteLedgerBody": "将删除「{name}」及其全部账目、账户和分类，且无法恢复。",
-  "ledgerDeleted": "账本已删除"
+  "ledgerDeleted": "账本已删除",
+  "accountCurrenciesHint": "可选。用这些币种记账时直接记入该币种余额，不做换算。",
+  "accountMainChangeNote": "{from} 会保留为其他货币，已有账目的币种保持不变。",
+  "accountCurrencyInUse": "{currencies} 在该账户中还有账目，不能移除。",
+  "balanceInCurrency": "余额币种"
 }

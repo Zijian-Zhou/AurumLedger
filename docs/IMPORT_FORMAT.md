@@ -38,8 +38,8 @@ Export writes one row per entry of the selected ledger and date range, oldest fi
    - **ready**;
    - **duplicate**;
    - **not supported:** refund, reimbursement or adjustment rows;
-   - **error:** the reason is shown, for example a bad date or amount, a missing account, a currency that does not match the account, a cross-currency transfer without a received amount, or an unsupported card or loan movement.
-6. **Preview what will be created:** accounts that don't exist yet get a type from `account_type` or a guess from the name (cash/现金, credit/信用, loan/贷, wallet/微信/支付宝). Categories that don't exist yet are created, under `parent_category` when given. Rows without a category go to the ledger's "Other" category.
+   - **error:** the reason is shown, for example a bad date or amount, a missing account, a currency the existing account does not hold, a cross-currency transfer without a received amount, or an unsupported card or loan movement.
+6. **Preview what will be created:** accounts that don't exist yet get a type from `account_type` or a guess from the name (cash/现金, credit/信用, loan/贷, wallet/微信/支付宝). A new account takes its main currency from the first row that uses it; further currencies in its rows become its other currencies. Categories that don't exist yet are created, under `parent_category` when given. Rows without a category go to the ledger's "Other" category.
 7. **Commit:** all ready rows are written in one SQLite transaction. Any failure rolls back everything. The run is recorded as an `import_batch` with the file name, the file SHA-256 and the counts.
 
 ### Deduplication and undo

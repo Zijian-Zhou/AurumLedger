@@ -197,3 +197,43 @@ class SettingsNotifier extends Notifier<AppSettings> {
     state = state.copyWith(homeByCurrency: value);
   }
 }
+
+// --- Approximate totals ------------------------------------------------------
+
+/// Key for [approxTotalProvider]: the target currency and the balances to
+/// convert, e.g. `GBP|CNY=298000,USD=-100`.
+String approxTotalKey(String target, Map<String, int> balances) {
+  final parts = <String>[
+    for (final entry in balances.entries)
+      if (entry.value != 0) '${entry.key}=${entry.value}',
+  ]..sort();
+  return '$target|${parts.join(',')}';
+}
+
+/// Sum of the balances in a key converted to its target currency at the
+/// latest known rates (fetched when online); null while a rate is unknown.
+final approxTotalProvider = FutureProvider.autoDispose.family<int?, String>((
+  ref,
+  key,
+) async {
+  final split = key.indexOf('|');
+  final target = key.substring(0, split);
+  final fx = ref.read(fxServiceProvider);
+  final today = DateTime.now();
+  var total = 0;
+  for (final part in key.substring(split + 1).split(',')) {
+    if (part.isEmpty) continue;
+    final [code, value] = part.split('=');
+    final minor = int.parse(value);
+    if (code == target) {
+      total += minor;
+      continue;
+    }
+    final quote = await fx.quote(code, target, today);
+    if (quote == null) return null;
+    // Convert the magnitude so rounding is symmetric for negative balances.
+    final converted = quote.convert(minor.abs());
+    total += minor < 0 ? -converted : converted;
+  }
+  return total;
+});

@@ -836,4 +836,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ledgerDeleted => 'Ledger deleted';
+
+  @override
+  String get accountCurrenciesHint =>
+      'Optional. Entries in these currencies go straight into their own balance, without conversion.';
+
+  @override
+  String accountMainChangeNote(String from) {
+    return '$from stays as an other currency. Past entries keep their own currency.';
+  }
+
+  @override
+  String accountCurrencyInUse(String currencies) {
+    return '$currencies still has entries in this account and can\'t be removed.';
+  }
+
+  @override
+  String get balanceInCurrency => 'Balance in';
 }

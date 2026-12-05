@@ -62,6 +62,103 @@ class Amount extends ConsumerWidget {
   }
 }
 
+/// An account's balance. A multi-currency account shows an approximate
+/// total in its main currency, then (with [breakdown]) each currency's own
+/// balance.
+class AccountBalance extends ConsumerWidget {
+  const AccountBalance(
+    this.account, {
+    this.style,
+    this.amountKey,
+    this.alignEnd = true,
+    this.breakdown = true,
+    super.key,
+  });
+
+  final AccountView account;
+  final TextStyle? style;
+  final Key? amountKey;
+  final bool alignEnd;
+
+  /// Lists each currency's balance under the total.
+  final bool breakdown;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Liabilities are displayed as negative amounts owed.
+    int shown(int minor) => account.type.isLiability ? -minor : minor;
+    if (account.balances.keys.every((code) => code == account.currency)) {
+      return Amount(
+        shown(account.balanceMinor),
+        account.currency,
+        key: amountKey,
+        style: style,
+      );
+    }
+    final approx = ref.watch(
+      approxTotalProvider(approxTotalKey(account.currency, account.balances)),
+    );
+    final total = switch (approx) {
+      AsyncData(:final value) => value,
+      _ => null,
+    };
+    final headline = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        if (total != null) Text('≈ ', style: style),
+        Amount(
+          shown(total ?? account.balanceMinor),
+          account.currency,
+          key: amountKey,
+          style: style,
+        ),
+      ],
+    );
+    if (!breakdown) return headline;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: alignEnd
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
+      children: <Widget>[
+        headline,
+        AccountCurrencyBalances(account, showZero: true),
+      ],
+    );
+  }
+}
+
+/// The balances of a multi-currency account on one wrapping line.
+class AccountCurrencyBalances extends StatelessWidget {
+  const AccountCurrencyBalances(
+    this.account, {
+    this.showZero = false,
+    super.key,
+  });
+
+  final AccountView account;
+  final bool showZero;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: Palette.of(context).muted);
+    return Wrap(
+      spacing: 10,
+      children: <Widget>[
+        for (final entry in account.balances.entries)
+          if (showZero || entry.value != 0)
+            Amount(
+              account.type.isLiability ? -entry.value : entry.value,
+              entry.key,
+              key: Key('balance-${account.name}-${entry.key}'),
+              style: style,
+            ),
+      ],
+    );
+  }
+}
+
 class CategoryAvatar extends StatelessWidget {
   const CategoryAvatar({
     required this.icon,

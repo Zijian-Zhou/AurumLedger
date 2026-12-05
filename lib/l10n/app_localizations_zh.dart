@@ -803,4 +803,20 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ledgerDeleted => '账本已删除';
+
+  @override
+  String get accountCurrenciesHint => '可选。用这些币种记账时直接记入该币种余额，不做换算。';
+
+  @override
+  String accountMainChangeNote(String from) {
+    return '$from 会保留为其他货币，已有账目的币种保持不变。';
+  }
+
+  @override
+  String accountCurrencyInUse(String currencies) {
+    return '$currencies 在该账户中还有账目，不能移除。';
+  }
+
+  @override
+  String get balanceInCurrency => '余额币种';
 }

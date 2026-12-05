@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.6.2-D4A853">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.6.3-D4A853">
   <img alt="Platform" src="https://img.shields.io/badge/Android-12%2B-3DDC84">
   <img alt="Flutter" src="https://img.shields.io/badge/Flutter-3.47-02569B">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-lightgrey">
@@ -37,7 +37,8 @@ The project has two priorities: correctness, so every amount is an exact integer
 
 ### Multi-currency
 - Each ledger has a main currency and any number of other currencies. Both can be changed later.
-- Amounts typed in another currency are converted at that day's rate (European Central Bank reference rates via Frankfurter, with a fallback provider). The conversion uses exact integer arithmetic and rounds half to even.
+- Accounts can hold several currencies too, like a Wise or Revolut account: each currency keeps its own balance, entries in a currency the account holds are recorded as is, and the account shows an approximate total in its main currency. An account's currencies can be changed later; past entries keep theirs.
+- Amounts typed in a currency the account doesn't hold are converted at that day's rate (European Central Bank reference rates via Frankfurter, with a fallback provider). The conversion uses exact integer arithmetic and rounds half to even.
 - Offline, the last known rate is used and the entry is flagged. It is recomputed automatically once a rate is available. Rates can also be entered by hand.
 - All totals are shown in the main currency. An optional view on Home breaks income and expense down by currency.
 

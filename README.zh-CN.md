@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img alt="版本" src="https://img.shields.io/badge/version-0.6.2-D4A853">
+  <img alt="版本" src="https://img.shields.io/badge/version-0.6.3-D4A853">
   <img alt="平台" src="https://img.shields.io/badge/Android-12%2B-3DDC84">
   <img alt="Flutter" src="https://img.shields.io/badge/Flutter-3.47-02569B">
   <img alt="许可证" src="https://img.shields.io/badge/license-MIT-lightgrey">
@@ -37,7 +37,8 @@
 
 ### 多币种
 - 每个账本有一个主货币，并可添加任意多个其他货币，创建后都可以调整。
-- 用其他货币输入的金额，按当天汇率换算。汇率来自欧洲央行参考汇率（经 Frankfurter 提供），另有备用数据源。换算采用精确的整数运算，并使用银行家舍入。
+- 账户也可以持有多种货币（类似 Wise、Revolut 账户）：每种货币单独计算余额，用账户持有的货币记账时直接记入、不做换算，账户总额按主货币约算显示。账户的币种之后可以调整，已有账目保持原币种。
+- 用账户没有的货币输入的金额，按当天汇率换算。汇率来自欧洲央行参考汇率（经 Frankfurter 提供），另有备用数据源。换算采用精确的整数运算，并使用银行家舍入。
 - 离线时使用最近一次的汇率，并标记该笔账目；联网后会自动按当天汇率重新计算。也可以手动输入汇率。
 - 所有合计都以主货币显示。首页可以选择按币种分别显示收支。
 
