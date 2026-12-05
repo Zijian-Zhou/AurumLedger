@@ -116,7 +116,8 @@ class AccountPage extends ConsumerWidget {
           else
             EntryGroupsSliver(
               entries: entries,
-              currency: account.currency,
+              // Each entry in the currency it was recorded in.
+              ownCurrency: true,
               onTap: (entry) => showEntryDetail(context, entry),
             ),
           const SliverToBoxAdapter(child: SizedBox(height: 32)),

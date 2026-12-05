@@ -38,15 +38,16 @@ Export writes one row per entry of the selected ledger and date range, oldest fi
    - **ready**;
    - **duplicate**;
    - **not supported:** refund, reimbursement or adjustment rows;
-   - **error:** the reason is shown, for example a bad date or amount, a missing account, a currency the existing account does not hold, a cross-currency transfer without a received amount, or an unsupported card or loan movement.
-6. **Preview what will be created:** accounts that don't exist yet get a type from `account_type` or a guess from the name (cash/现金, credit/信用, loan/贷, wallet/微信/支付宝). A new account takes its main currency from the first row that uses it; further currencies in its rows become its other currencies. Categories that don't exist yet are created, under `parent_category` when given. Rows without a category go to the ledger's "Other" category.
+   - **error:** the reason is shown, for example a bad date or amount, a missing account, an invalid currency code, a cross-currency transfer without a received amount, or an unsupported card or loan movement.
+6. **Preview what will be created:** accounts that don't exist yet get a type from `account_type` or a guess from the name (cash/现金, credit/信用, loan/贷, wallet/微信/支付宝). A new account takes its main currency from the first row that uses it; further currencies in its rows become its other currencies. An existing account gains any currency its rows use that it does not hold yet; the preview lists these additions. Categories that don't exist yet are created, under `parent_category` when given. Rows without a category go to the ledger's "Other" category.
 7. **Commit:** all ready rows are written in one SQLite transaction. Any failure rolls back everything. The run is recorded as an `import_batch` with the file name, the file SHA-256 and the counts.
 
 ### Deduplication and undo
 
-- Rows with a UUID `id` (this app's export) match existing events by id. Other `id` columns use the namespace `source-id`.
-- Rows without an id get a canonical fingerprint `v1`: date, type, amount, currency, account, target account, category and note. The fingerprint carries an occurrence index within the file, so two identical same-day purchases stay distinct while a re-import of the same file is still recognised.
-- Identities are stored in `financial_event(source_provider, source_original_id)`, which has a UNIQUE constraint.
+- **Duplicates are found by content, never by id.** A row is a duplicate when the target ledger already holds a live entry with the same date, type, amount, currency, account and note (account and note ignore case; category is not compared, because an import may remap it). Any movement between accounts (transfer, card repayment, loan) matches any other.
+- Identical rows are counted: if the ledger holds two identical entries for a day and the file has three, the third imports. Re-importing the same file therefore finds only duplicates, while two same-day purchases stay distinct.
+- Only entries still in the books count: a deleted entry (or one in a deleted ledger) no longer blocks the row; an edited entry is compared with its current content. Other ledgers are not checked.
+- Ids are still recorded with each imported entry (`financial_event(source_provider, source_original_id)`, UNIQUE): UUIDs from this app's export use the provider `aurum`, other `id` columns `source-id`, rows without an id a fingerprint `v1`. The newest import of an id takes it over.
 - **Undo** soft-deletes every entry of a batch atomically. Undo is refused (`ImportUndoConflict`) when an imported entry was edited or linked afterwards. Undo releases the source identities, so the file can be imported again.
 
 ## Full backup (native snapshot)

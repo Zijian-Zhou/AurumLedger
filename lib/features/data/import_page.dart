@@ -176,7 +176,8 @@ class _ImportPageState extends ConsumerState<ImportPage> {
           ],
           if (plan != null &&
               (plan.newAccounts.isNotEmpty ||
-                  plan.newCategories.isNotEmpty)) ...<Widget>[
+                  plan.newCategories.isNotEmpty ||
+                  plan.addedCurrencies.isNotEmpty)) ...<Widget>[
             _Title(l10n.willCreate),
             Wrap(
               spacing: 8,
@@ -191,6 +192,20 @@ class _ImportPageState extends ConsumerState<ImportPage> {
                     ),
                     label: Text(
                       '${account.name} · ${accountTypeLabel(l10n, account.type)} · ${account.currencies.join(' · ')}',
+                    ),
+                  ),
+                for (final addition in plan.addedCurrencies)
+                  Chip(
+                    avatar: Icon(
+                      Icons.currency_exchange_rounded,
+                      size: 18,
+                      color: palette.gold,
+                    ),
+                    label: Text(
+                      l10n.importAddsCurrencies(
+                        addition.account.name,
+                        addition.currencies.join(' · '),
+                      ),
                     ),
                   ),
                 for (final category in plan.newCategories)

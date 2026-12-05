@@ -1,7 +1,7 @@
 name: accounting_app
 description: Offline-first bilingual personal bookkeeping for Android.
 publish_to: none
-version: 0.6.3+9
+version: 0.6.4+10
 
 environment:
   sdk: ^3.13.5

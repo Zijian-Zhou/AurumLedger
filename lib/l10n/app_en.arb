@@ -393,5 +393,7 @@
   "@accountMainChangeNote": {"placeholders": {"from": {"type": "String"}}},
   "accountCurrencyInUse": "{currencies} still has entries in this account and can't be removed.",
   "@accountCurrencyInUse": {"placeholders": {"currencies": {"type": "String"}}},
-  "balanceInCurrency": "Balance in"
+  "balanceInCurrency": "Balance in",
+  "importAddsCurrencies": "{account}: add {currencies}",
+  "@importAddsCurrencies": {"placeholders": {"account": {"type": "String"}, "currencies": {"type": "String"}}}
 }

@@ -1633,6 +1633,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Balance in'**
   String get balanceInCurrency;
+
+  /// No description provided for @importAddsCurrencies.
+  ///
+  /// In en, this message translates to:
+  /// **'{account}: add {currencies}'**
+  String importAddsCurrencies(String account, String currencies);
 }
 
 class _AppLocalizationsDelegate

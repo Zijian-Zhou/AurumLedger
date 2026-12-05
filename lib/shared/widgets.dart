@@ -102,17 +102,22 @@ class AccountBalance extends ConsumerWidget {
       AsyncData(:final value) => value,
       _ => null,
     };
-    final headline = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        if (total != null) Text('≈ ', style: style),
-        Amount(
-          shown(total ?? account.balanceMinor),
-          account.currency,
-          key: amountKey,
-          style: style,
-        ),
-      ],
+    // Shrinks rather than overflowing when the total is long.
+    final headline = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: alignEnd ? Alignment.centerRight : Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (total != null) Text('≈ ', style: style),
+          Amount(
+            shown(total ?? account.balanceMinor),
+            account.currency,
+            key: amountKey,
+            style: style,
+          ),
+        ],
+      ),
     );
     if (!breakdown) return headline;
     return Column(
@@ -406,14 +411,20 @@ class EntryGroupsSliver extends StatelessWidget {
     required this.entries,
     required this.onTap,
     this.currency,
+    this.ownCurrency = false,
     super.key,
   });
 
   final List<EntryView> entries;
   final void Function(EntryView entry) onTap;
 
-  /// Day totals are shown only for entries in this currency.
+  /// The ledger's main currency: rows show amounts converted into it and
+  /// day totals add them up. Without it, rows show their own amounts.
   final String? currency;
+
+  /// Rows show the amount in the currency it was recorded in, and day totals
+  /// are kept per currency (an account's own view).
+  final bool ownCurrency;
 
   @override
   Widget build(BuildContext context) {
@@ -427,7 +438,8 @@ class EntryGroupsSliver extends StatelessWidget {
       itemBuilder: (context, index) => _DayGroup(
         date: keys[index],
         entries: groups[keys[index]]!,
-        currency: currency,
+        currency: ownCurrency ? null : currency,
+        ownCurrency: ownCurrency,
         onTap: onTap,
       ),
     );
@@ -440,11 +452,13 @@ class _DayGroup extends StatelessWidget {
     required this.entries,
     required this.onTap,
     this.currency,
+    this.ownCurrency = false,
   });
 
   final String date;
   final List<EntryView> entries;
   final String? currency;
+  final bool ownCurrency;
   final void Function(EntryView entry) onTap;
 
   @override
@@ -461,7 +475,33 @@ class _DayGroup extends StatelessWidget {
         expense += entry.feeMinor!;
       }
     }
+    // Per-currency totals in recorded amounts.
+    final expenses = <String, int>{};
+    final incomes = <String, int>{};
+    if (ownCurrency) {
+      for (final entry in entries) {
+        if (entry.kind == EventKind.expense) {
+          expenses[entry.currency] =
+              (expenses[entry.currency] ?? 0) + entry.amountMinor.abs();
+        } else if (entry.kind == EventKind.income) {
+          incomes[entry.currency] =
+              (incomes[entry.currency] ?? 0) + entry.amountMinor.abs();
+        }
+        if (entry.feeMinor != null) {
+          expenses[entry.currency] =
+              (expenses[entry.currency] ?? 0) + entry.feeMinor!;
+        }
+      }
+    }
     final muted = theme.textTheme.labelMedium?.copyWith(color: palette.muted);
+    List<Widget> totals(String label, Map<String, int> byCurrency) => <Widget>[
+      Text('$label ', style: muted),
+      for (final (i, entry) in byCurrency.entries.indexed) ...<Widget>[
+        if (i > 0) Text(' · ', style: muted),
+        Amount(entry.value, entry.key, style: muted),
+      ],
+      const SizedBox(width: 10),
+    ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Card(
@@ -479,6 +519,10 @@ class _DayGroup extends StatelessWidget {
                     ),
                   ),
                   const Spacer(),
+                  if (incomes.isNotEmpty)
+                    ...totals(context.l10n.income, incomes),
+                  if (expenses.isNotEmpty)
+                    ...totals(context.l10n.expense, expenses),
                   if (currency != null && income > 0) ...<Widget>[
                     Text('${context.l10n.income} ', style: muted),
                     Amount(income, currency!, style: muted),

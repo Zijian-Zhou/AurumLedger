@@ -853,4 +853,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get balanceInCurrency => 'Balance in';
+
+  @override
+  String importAddsCurrencies(String account, String currencies) {
+    return '$account: add $currencies';
+  }
 }

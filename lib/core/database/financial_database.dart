@@ -1218,18 +1218,39 @@ LIMIT ?
   /// Whether a row with this source identity was already recorded. Rows from
   /// this app's own export carry the original event id, which also matches
   /// entries that were never imported.
+  ///
+  /// Only entries still in the books count: an edited entry is followed to
+  /// its current revision, and a deleted one no longer blocks a re-import.
   bool hasImportedSource(String provider, String sourceId) {
-    if (provider == 'aurum') {
-      final own = _database.select(
-        'SELECT 1 FROM financial_event WHERE id=? LIMIT 1',
-        <Object?>[sourceId],
+    final candidates = <String>[
+      if (provider == 'aurum')
+        for (final row in _database.select(
+          'SELECT id FROM financial_event WHERE id=?',
+          <Object?>[sourceId],
+        ))
+          row['id']! as String,
+      for (final row in _database.select(
+        'SELECT id FROM financial_event WHERE source_provider=? AND source_original_id=?',
+        <Object?>[provider, sourceId],
+      ))
+        row['id']! as String,
+    ];
+    return candidates.any(_isLiveRevision);
+  }
+
+  /// Whether [eventId], or the revision that replaced it, is still active.
+  bool _isLiveRevision(String eventId) {
+    String? id = eventId;
+    for (var hops = 0; id != null && hops < 1000; hops++) {
+      final rows = _database.select(
+        'SELECT deleted_at,superseded_by FROM financial_event WHERE id=?',
+        <Object?>[id],
       );
-      if (own.isNotEmpty) return true;
+      if (rows.isEmpty) return false;
+      if (rows.single['deleted_at'] == null) return true;
+      id = rows.single['superseded_by'] as String?;
     }
-    return _database.select(
-      'SELECT 1 FROM financial_event WHERE source_provider=? AND source_original_id=? LIMIT 1',
-      <Object?>[provider, sourceId],
-    ).isNotEmpty;
+    return false;
   }
 
   void createImportBatch({
@@ -1273,6 +1294,13 @@ LIMIT ?
     required String sourceId,
     required String batchId,
   }) {
+    // Duplicates are decided by content, so an earlier entry may still carry
+    // this source identity (deleted, edited, or in another ledger): the
+    // newest import takes it over (the pair is unique).
+    _database.execute(
+      'UPDATE financial_event SET source_provider=NULL,source_original_id=NULL WHERE source_provider=? AND source_original_id=?',
+      <Object?>[provider, sourceId],
+    );
     _database.execute(
       'UPDATE financial_event SET source_provider=?,source_original_id=?,import_batch_id=? WHERE id=?',
       <Object?>[provider, sourceId, batchId, eventId],

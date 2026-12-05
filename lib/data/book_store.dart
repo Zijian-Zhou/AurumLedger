@@ -608,6 +608,19 @@ class BookStore {
         );
         accounts[key] = id;
       }
+      // Existing accounts gain the currencies their imported rows use.
+      for (final addition in plan.addedCurrencies) {
+        final account = addition.account;
+        database.setAccountCurrencies(
+          account.id,
+          currency: account.currency,
+          extraCurrencies: <String>[
+            ...account.extraCurrencies,
+            ...addition.currencies,
+          ],
+          now: at,
+        );
+      }
       final categories = <EventKind, Map<String, CategoryView>>{
         for (final kind in const <EventKind>[
           EventKind.expense,
@@ -667,10 +680,6 @@ class BookStore {
       for (final row in plan.rows) {
         if (row.status != RowStatus.ready) continue;
         final entry = row.entry!;
-        // A row recorded earlier in this same import (or concurrently).
-        if (database.hasImportedSource(entry.provider, entry.sourceId)) {
-          continue;
-        }
         final draft = EntryDraft(
           kind: entry.kind,
           amountMinor: entry.amountMinor,

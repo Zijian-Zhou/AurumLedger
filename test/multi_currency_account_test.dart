@@ -275,18 +275,21 @@ void main() {
       expect(revolut.balances, <String, int>{'GBP': -440, 'CNY': -2000});
     });
 
-    test('an existing account takes only the currencies it holds', () {
-      wallet();
+    test('an existing account gains the currencies its rows use', () {
+      final id = wallet();
       final result = plan(
         'date,amount,currency,account,category\n'
         '2026-03-01,-20.00,CNY,Wise,Coffee\n'
-        '2026-03-02,-5.00,EUR,Wise,Coffee\n',
+        '2026-03-02,-5.00,EUR,Wise,Coffee\n'
+        '2026-03-03,-1.00,EUR,Wise,Coffee\n',
       );
-      expect(result.readyCount, 1);
-      expect(result.rows.map((r) => r.issue), <ImportIssue?>[
-        null,
-        ImportIssue.currencyMismatch,
-      ]);
+      expect(result.readyCount, 3);
+      expect(result.addedCurrencies.single.account.id, id);
+      expect(result.addedCurrencies.single.currencies, <String>['EUR']);
+      store.commitImport(result, fallbackCategoryName: 'Other');
+      expect(account(id).currencies, <String>['GBP', 'CNY', 'USD', 'EUR']);
+      expect(account(id).balances['EUR'], -600);
+      expect(account(id).balances['CNY'], -2000);
     });
   });
 }

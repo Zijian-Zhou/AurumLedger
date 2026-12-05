@@ -334,6 +334,14 @@ class NewAccount {
   List<String> get currencies => <String>[currency, ...extraCurrencies];
 }
 
+/// Currencies an existing account will gain because its rows use them.
+class AccountCurrencyAddition {
+  const AccountCurrencyAddition(this.account, this.currencies);
+
+  final AccountView account;
+  final List<String> currencies;
+}
+
 /// A category the import will create (optionally under a parent).
 class NewCategory {
   const NewCategory(this.name, this.kind, this.parentName);
@@ -351,6 +359,7 @@ class ImportPlan {
     required this.rows,
     required this.newAccounts,
     required this.newCategories,
+    this.addedCurrencies = const <AccountCurrencyAddition>[],
   });
 
   final ImportSource source;
@@ -359,6 +368,7 @@ class ImportPlan {
   final List<ImportRowResult> rows;
   final List<NewAccount> newAccounts;
   final List<NewCategory> newCategories;
+  final List<AccountCurrencyAddition> addedCurrencies;
 
   int count(RowStatus status) =>
       rows.where((row) => row.status == status).length;
@@ -390,8 +400,30 @@ class ImportPlanner {
     };
     final newAccounts = <String, NewAccount>{};
     final newCategories = <String, NewCategory>{};
-    final seenIds = <String>{};
     final occurrences = <String, int>{};
+    // Duplicates are found by content, never by id: what the ledger already
+    // holds (live entries only), counted so same-day twins stay distinct.
+    final existing = <String, int>{};
+    for (var offset = 0; ; offset += 2000) {
+      final page = database.listEntries(
+        ledgerIds: <String>[ledger.id],
+        limit: 2000,
+        offset: offset,
+      );
+      for (final entry in page) {
+        final key = _contentKey(
+          entry.localDate,
+          entry.kind,
+          entry.amountMinor,
+          entry.currency,
+          entry.accountName ?? '',
+          entry.note,
+        );
+        existing[key] = (existing[key] ?? 0) + 1;
+      }
+      if (page.length < 2000) break;
+    }
+    final seenContent = <String, int>{};
     final results = <ImportRowResult>[];
 
     String cell(List<String> row, ImportField field) {
@@ -400,10 +432,13 @@ class ImportPlanner {
       return row[index].trim();
     }
 
+    // Currencies existing accounts gain because their rows use them.
+    final added = <String, List<String>>{};
+
     // Unifies type for accounts that do not exist yet, so the first row that
     // mentions a new account decides its type and main currency; later
-    // currencies become its other currencies. Existing accounts accept only
-    // the currencies they hold.
+    // currencies become its other currencies. Existing accounts gain the
+    // currencies their rows use.
     ({AccountType type, String currency, List<String> currencies, bool isNew})?
     accountInfo(String key) {
       final existing = accounts[key];
@@ -411,7 +446,7 @@ class ImportPlanner {
         return (
           type: existing.type,
           currency: existing.currency,
-          currencies: existing.currencies,
+          currencies: <String>[...existing.currencies, ...?added[key]],
           isNew: false,
         );
       }
@@ -431,6 +466,12 @@ class ImportPlanner {
       final pending = newAccounts[key];
       if (pending != null && !pending.currencies.contains(currency)) {
         pending.extraCurrencies.add(currency);
+      }
+      final existing = accounts[key];
+      if (existing != null &&
+          !existing.holds(currency) &&
+          !(added[key]?.contains(currency) ?? false)) {
+        (added[key] ??= <String>[]).add(currency);
       }
     }
 
@@ -483,12 +524,6 @@ class ImportPlanner {
       final currency = columnCurrency.isNotEmpty
           ? columnCurrency
           : (known?.currency ?? ledger.baseCurrency);
-      if (known != null &&
-          !known.isNew &&
-          !known.currencies.contains(currency)) {
-        results.add(fail(ImportIssue.currencyMismatch));
-        continue;
-      }
 
       // --- amount -------------------------------------------------------------
       final signed = AmountText.parseMinor(rawAmount, currency);
@@ -660,9 +695,19 @@ class ImportPlanner {
         provider: provider,
         sourceId: sourceId,
       );
-      final duplicate =
-          !seenIds.add('$provider|$sourceId') ||
-          database.hasImportedSource(provider, sourceId);
+      final content = _contentKey(
+        _dateKey(parsedDate.date),
+        kind,
+        amount,
+        currency,
+        accountName,
+        note,
+      );
+      final copy = (seenContent[content] ?? 0) + 1;
+      seenContent[content] = copy;
+      // The n-th identical row is a duplicate when the ledger already holds
+      // at least n such entries.
+      final duplicate = copy <= (existing[content] ?? 0);
       results.add(
         ImportRowResult(
           line: line,
@@ -676,9 +721,14 @@ class ImportPlanner {
     // Accounts/categories only needed by rows that will actually import.
     final neededAccounts = <String>{};
     final neededCategories = <String>{};
+    final gained = <String, Set<String>>{};
     for (final row in results.where((row) => row.status == RowStatus.ready)) {
       final entry = row.entry!;
       neededAccounts.add(entry.accountKey);
+      final existing = accounts[entry.accountKey];
+      if (existing != null && !existing.holds(entry.currency)) {
+        (gained[entry.accountKey] ??= <String>{}).add(entry.currency);
+      }
       if (entry.toAccountKey != null) neededAccounts.add(entry.toAccountKey!);
       if (entry.categoryName != null) {
         neededCategories.add(
@@ -698,6 +748,13 @@ class ImportPlanner {
       newCategories: <NewCategory>[
         for (final entry in newCategories.entries)
           if (neededCategories.contains(entry.key)) entry.value,
+      ],
+      addedCurrencies: <AccountCurrencyAddition>[
+        for (final entry in gained.entries)
+          AccountCurrencyAddition(
+            accounts[entry.key]!,
+            entry.value.toList()..sort(),
+          ),
       ],
     );
   }
@@ -788,6 +845,29 @@ class ImportPlanner {
     }
     return AccountType.bank;
   }
+
+  /// Date, type, amount, currency, account and note: what makes two entries
+  /// the same record. Category is left out because imports may remap it.
+  static String _contentKey(
+    String date,
+    EventKind kind,
+    int amountMinor,
+    String currency,
+    String account,
+    String? note,
+  ) => <String>[
+    date,
+    // Transfers come back as card repayments, loans and so on: any movement
+    // between accounts matches any other.
+    switch (kind) {
+      EventKind.expense || EventKind.income => kind.value,
+      _ => 'move',
+    },
+    '${amountMinor.abs()}',
+    currency.toUpperCase(),
+    account.trim().toLowerCase(),
+    (note ?? '').trim().toLowerCase(),
+  ].join('');
 
   static String _dateKey(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';

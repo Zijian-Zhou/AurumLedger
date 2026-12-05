@@ -819,4 +819,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get balanceInCurrency => '余额币种';
+
+  @override
+  String importAddsCurrencies(String account, String currencies) {
+    return '$account：新增 $currencies';
+  }
 }

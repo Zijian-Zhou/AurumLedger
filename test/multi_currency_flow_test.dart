@@ -1,6 +1,7 @@
 import 'package:accounting_app/app/app.dart';
 import 'package:accounting_app/app/providers.dart';
 import 'package:accounting_app/core/database/financial_database.dart';
+import 'package:accounting_app/shared/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -197,6 +198,17 @@ void main() {
       await tester.tap(find.text('Assets').last);
       await tester.pumpAndSettle();
       expect(find.byKey(Key('balance-${account.name}-CNY')), findsOneWidget);
+
+      // Its page lists each entry in the currency it was recorded in.
+      await tester.tap(find.byKey(Key('account-${account.name}')));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(EntryTile),
+          matching: find.text('−¥50.00'),
+        ),
+        findsOneWidget,
+      );
     },
   );
 }

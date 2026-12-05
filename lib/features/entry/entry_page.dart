@@ -1764,8 +1764,13 @@ class _AccountSheet extends StatelessWidget {
                 enabled: account.id != disabledId,
                 leading: Icon(accountIcon(account.type)),
                 title: Text(account.name),
+                // Every currency the account holds money in.
                 subtitle: Text(
-                  MoneyFormat.format(account.balanceMinor, account.currency),
+                  <String>[
+                    for (final balance in account.balances.entries)
+                      if (balance.value != 0 || balance.key == account.currency)
+                        MoneyFormat.format(balance.value, balance.key),
+                  ].join(' · '),
                 ),
                 trailing: account.id == selectedId
                     ? Icon(Icons.check_rounded, color: palette.gold)
