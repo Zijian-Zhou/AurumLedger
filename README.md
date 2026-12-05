@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.6.1-D4A853">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.6.2-D4A853">
   <img alt="Platform" src="https://img.shields.io/badge/Android-12%2B-3DDC84">
   <img alt="Flutter" src="https://img.shields.io/badge/Flutter-3.47-02569B">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-lightgrey">
@@ -32,6 +32,7 @@ The project has two priorities: correctness, so every amount is an exact integer
 - Expense, income and transfer entry with a calculator keypad (`+ − × ÷`) and a category grid.
 - Two-level categories, with 158 built-in icons in 11 groups.
 - Transfers between accounts with an optional fee and a received amount in another currency.
+- Note suggestions: typing a note lists matching past entries; tap one to reuse its category, account and amount.
 - Edit, duplicate and delete. Edits are kept as audited revisions.
 
 ### Multi-currency

@@ -46,6 +46,50 @@ void main() {
     expect(db.listCategories(id, EventKind.income).first.name, '工资');
   });
 
+  test('note suggestions: one per note, prefix first, then most used', () {
+    final ledger = store.createLedger(
+      name: 'L',
+      currency: 'GBP',
+      chinese: false,
+    );
+    final bank = account(ledger, 'Bank', AccountType.bank);
+    final food = db.listCategories(ledger, EventKind.expense).first.id;
+    void add(String note, int minor, {int day = 1, EventKind? kind}) =>
+        store.addEntry(
+          EntryDraft(
+            kind: kind ?? EventKind.expense,
+            amountMinor: minor,
+            accountId: bank,
+            date: DateTime(2026, 3, day),
+            categoryId: kind == null
+                ? food
+                : db.listCategories(ledger, kind).first.id,
+            note: note,
+          ),
+        );
+    add('Iced coffee', 350);
+    add('Coffee beans', 900, day: 2);
+    add('Coffee beans', 950, day: 5);
+    add('Coffee 50%', 200);
+    add('coffee refund', 100, kind: EventKind.income);
+
+    List<String> notes(String q) => db
+        .noteSuggestions(ledgerId: ledger, kind: EventKind.expense, query: q)
+        .map((e) => '${e.note}:${e.amountMinor.abs()}')
+        .toList();
+
+    // Prefix matches first; the most used before the rest; the latest
+    // amount of each note; income notes are not offered for expenses.
+    expect(notes('cof'), <String>[
+      'Coffee beans:950',
+      'Coffee 50%:200',
+      'Iced coffee:350',
+    ]);
+    expect(notes('50%'), <String>['Coffee 50%:200']); // % is literal
+    expect(notes('  '), isEmpty);
+    expect(notes('tea'), isEmpty);
+  });
+
   test('paying a credit card reduces what is owed, not net worth', () {
     final ledger = store.createLedger(
       name: 'L',

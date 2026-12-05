@@ -111,6 +111,54 @@ void main() {
     expect(db.accountBalanceMinor(account.id), 100000);
   });
 
+  testWidgets('typing a note offers past entries to reuse', (tester) async {
+    await pumpApp(tester);
+    await onboard(tester);
+
+    // First time: Dining £15.50 "Team lunch".
+    await tester.tap(find.byKey(const Key('quick-entry-button')));
+    await tester.pumpAndSettle();
+    await keys(tester, '1 5 . 5');
+    await tester.tap(find.byKey(const Key('category-Dining')));
+    await tester.enterText(find.byKey(const Key('entry-note')), 'Team lunch');
+    await tester.tap(find.byKey(const Key('entry-save')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3)); // let the toast go
+
+    // Second time: type part of the note and reuse the suggestion.
+    await tester.tap(find.byKey(const Key('quick-entry-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('entry-note-suggestions')), findsNothing);
+    await tester.tap(find.byKey(const Key('entry-note')));
+    await tester.enterText(find.byKey(const Key('entry-note')), 'team');
+    await tester.pump();
+    expect(find.byKey(const Key('entry-note-suggestions')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('note-suggestion-0')));
+    await tester.pump();
+    expect(find.byKey(const Key('entry-note-suggestions')), findsNothing);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('entry-amount-display'))).data,
+      '£15.50',
+    );
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('entry-note')))
+          .controller!
+          .text,
+      'Team lunch',
+    );
+    await tester.tap(find.byKey(const Key('entry-save')));
+    await tester.pumpAndSettle();
+
+    expect(text(tester, const Key('home-month-expense')), '£31.00');
+    final entries = db.listEntries(
+      ledgerIds: <String>[db.listLedgers().single.id],
+    );
+    expect(entries, hasLength(2));
+    expect(entries.map((e) => e.categoryName).toSet(), <String>{'Dining'});
+    expect(entries.map((e) => e.note).toSet(), <String>{'Team lunch'});
+  });
+
   testWidgets('transfer between accounts and assets net worth', (tester) async {
     await pumpApp(tester);
     await onboard(tester);

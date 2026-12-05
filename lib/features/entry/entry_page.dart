@@ -58,6 +58,12 @@ class _EntryPageState extends ConsumerState<EntryPage> {
   int _quoteSeq = 0;
   bool _saving = false;
 
+  /// Past entries matching the note being typed (new entries only).
+  List<EntryView> _suggestions = const <EntryView>[];
+
+  /// The note last filled from a suggestion; hides suggestions until edited.
+  String? _reusedNote;
+
   @override
   void initState() {
     super.initState();
@@ -78,6 +84,77 @@ class _EntryPageState extends ConsumerState<EntryPage> {
       final entry = db.findEntry(id);
       if (entry != null) _loadForEdit(entry);
     }
+    _note.addListener(_updateSuggestions);
+    _noteFocus.addListener(_updateSuggestions);
+  }
+
+  void _updateSuggestions() {
+    final ledger = ref.read(currentLedgerProvider);
+    final text = _note.text.trim();
+    final show =
+        _editing == null &&
+        !_isTransfer &&
+        ledger != null &&
+        _noteFocus.hasFocus &&
+        text.isNotEmpty &&
+        text != _reusedNote;
+    final next = show
+        ? ref
+              .read(databaseProvider)
+              .noteSuggestions(ledgerId: ledger.id, kind: _kind, query: text)
+        : const <EntryView>[];
+    if (next.isEmpty && _suggestions.isEmpty) return;
+    setState(() => _suggestions = next);
+  }
+
+  /// Fills this entry from a past one: note, category and account, plus the
+  /// amount when none has been typed yet. The date stays as chosen.
+  void _reuse(EntryView entry) {
+    HapticFeedback.selectionClick();
+    final note = entry.note?.trim() ?? '';
+    final accounts = ref.read(accountsProvider);
+    final categories = ref.read(categoriesProvider(_kind));
+    setState(() {
+      _reusedNote = note;
+      _suggestions = const <EntryView>[];
+      if (categories.any((c) => c.id == entry.categoryId)) {
+        _categoryId = entry.categoryId;
+      }
+      if (accounts.any((a) => a.id == entry.accountId)) {
+        _accountId = entry.accountId;
+      }
+      _field = _Field.amount;
+      if ((_amount.evaluateMinor() ?? 0) == 0) {
+        final entered = entry.enteredCurrency;
+        if (entered != null &&
+            entry.enteredAmountMinor != null &&
+            _currencyOptions.contains(entered)) {
+          _enteredCurrency = entered == _currencyOf(_accountId)
+              ? null
+              : entered;
+          _amount = AmountExpression.fromMinor(
+            entry.enteredAmountMinor!.abs(),
+            entered,
+          );
+        } else if (entry.currency == _currencyOf(_accountId) ||
+            _currencyOptions.contains(entry.currency)) {
+          _enteredCurrency = entry.currency == _currencyOf(_accountId)
+              ? null
+              : entry.currency;
+          _amount = AmountExpression.fromMinor(
+            entry.amountMinor.abs(),
+            entry.currency,
+          );
+        }
+      }
+      _rebase();
+    });
+    _note.value = TextEditingValue(
+      text: note,
+      selection: TextSelection.collapsed(offset: note.length),
+    );
+    // Back to the keypad, so Done saves straight away.
+    _keyboardFocus.requestFocus();
   }
 
   void _loadForEdit(EntryView entry) {
@@ -524,6 +601,7 @@ class _EntryPageState extends ConsumerState<EntryPage> {
             onChanged: (kind) => setState(() {
               _kind = kind;
               _categoryId = null;
+              _suggestions = const <EntryView>[];
               _field = _Field.amount;
               if (kind == EventKind.transferOut && _toAccountId == null) {
                 // Preselect the first other account in this ledger.
@@ -668,6 +746,14 @@ class _EntryPageState extends ConsumerState<EntryPage> {
                   onTap: _askRate,
                 ),
               const SizedBox(height: 10),
+              if (_suggestions.isNotEmpty) ...<Widget>[
+                // Part of the note field, so tapping a suggestion does not
+                // unfocus it (and hide the row) before the tap lands.
+                TextFieldTapRegion(
+                  child: _NoteSuggestions(entries: _suggestions, onTap: _reuse),
+                ),
+                const SizedBox(height: 8),
+              ],
               Row(
                 children: <Widget>[
                   if (!_isTransfer) ...<Widget>[
@@ -1593,6 +1679,71 @@ class _AccountSheet extends StatelessWidget {
           ],
           const SizedBox(height: 16),
         ],
+      ),
+    );
+  }
+}
+
+/// A row of past entries matching the note; tapping one reuses it.
+class _NoteSuggestions extends StatelessWidget {
+  const _NoteSuggestions({required this.entries, required this.onTap});
+
+  final List<EntryView> entries;
+  final ValueChanged<EntryView> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = Palette.of(context);
+    return SizedBox(
+      height: 40,
+      child: ListView.separated(
+        key: const Key('entry-note-suggestions'),
+        scrollDirection: Axis.horizontal,
+        itemCount: entries.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final entry = entries[index];
+          return Material(
+            color: theme.colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(20),
+            child: InkWell(
+              key: Key('note-suggestion-$index'),
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => onTap(entry),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Icon(
+                      CategoryIcons.of(entry.categoryIcon),
+                      size: 16,
+                      color: CategoryPalette.of(entry.categoryColor),
+                    ),
+                    const SizedBox(width: 6),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 160),
+                      child: Text(
+                        entry.note ?? '',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Amount(
+                      (entry.enteredAmountMinor ?? entry.amountMinor).abs(),
+                      entry.enteredCurrency ?? entry.currency,
+                      style: theme.textTheme.bodySmall,
+                      color: palette.muted,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

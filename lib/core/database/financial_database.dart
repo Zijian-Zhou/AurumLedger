@@ -1388,6 +1388,40 @@ LIMIT ? OFFSET ?
     return rows.map(_entryFromRow).toList(growable: false);
   }
 
+  /// Past entries whose note contains [query], one per distinct note (its most
+  /// recent use), for reusing a record while typing. Notes starting with the
+  /// query come first, then the most used, then the most recent.
+  List<EntryView> noteSuggestions({
+    required String ledgerId,
+    required EventKind kind,
+    required String query,
+    int limit = 5,
+  }) {
+    final text = query.trim().toLowerCase();
+    if (text.isEmpty) return const <EntryView>[];
+    final escaped = text
+        .replaceAll(r'\', r'\\')
+        .replaceAll('%', r'\%')
+        .replaceAll('_', r'\_');
+    // SQLite returns the bare columns (id) from the row holding MAX().
+    final rows = _database.select(
+      r'''
+SELECT id,MAX(occurred_at) AS last_at,COUNT(*) AS uses,
+  lower(trim(note)) LIKE ? ESCAPE '\' AS prefix
+FROM financial_event
+WHERE ledger_id=? AND kind=? AND deleted_at IS NULL AND status='active'
+  AND note IS NOT NULL AND trim(note)<>''
+  AND lower(note) LIKE ? ESCAPE '\'
+GROUP BY trim(note)
+ORDER BY prefix DESC,uses DESC,last_at DESC
+LIMIT ?''',
+      <Object?>['$escaped%', ledgerId, kind.value, '%$escaped%', limit],
+    );
+    return <EntryView>[
+      for (final row in rows) ?findEntry(row['id']! as String),
+    ];
+  }
+
   EntryView? findEntry(String eventId) {
     final rows = _database.select(
       'SELECT ledger_id,kind,transfer_group_id FROM financial_event WHERE id=? AND deleted_at IS NULL',
