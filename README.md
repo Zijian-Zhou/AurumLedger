@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.6.4-D4A853">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.6.5-D4A853">
   <img alt="Platform" src="https://img.shields.io/badge/Android-12%2B-3DDC84">
   <img alt="Flutter" src="https://img.shields.io/badge/Flutter-3.47-02569B">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-lightgrey">

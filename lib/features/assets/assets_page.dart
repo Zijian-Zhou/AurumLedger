@@ -20,26 +20,45 @@ class AssetsPage extends ConsumerWidget {
     final accounts = ref.watch(accountsProvider);
     final base = ledger.baseCurrency;
 
-    var assets = 0;
-    var liabilities = 0;
+    // Balances per currency; the headline figures convert every currency
+    // into the ledger's main currency at the latest known rates.
+    final assetsBy = <String, int>{};
+    final liabilitiesBy = <String, int>{};
     final otherCurrencies = <String, int>{};
-    // Each currency an account holds counts on its own; only the ledger's
-    // main currency adds into the headline figures.
     for (final account in accounts) {
       for (final MapEntry(key: code, value: balance)
           in account.balances.entries) {
+        if (balance == 0) continue;
+        final into = account.type.isLiability ? liabilitiesBy : assetsBy;
+        into[code] = (into[code] ?? 0) + balance;
         if (code != base) {
-          if (balance == 0) continue;
           otherCurrencies[code] =
               (otherCurrencies[code] ?? 0) +
               (account.type.isLiability ? -balance : balance);
-        } else if (account.type.isLiability) {
-          liabilities += balance;
-        } else {
-          assets += balance;
         }
       }
     }
+    final netBy = <String, int>{
+      for (final code in <String>{...assetsBy.keys, ...liabilitiesBy.keys})
+        code: (assetsBy[code] ?? 0) - (liabilitiesBy[code] ?? 0),
+    };
+    // Exact when only the main currency is involved; otherwise converted, or
+    // null while a rate is unknown (then only the main currency is shown).
+    (int, bool) total(Map<String, int> byCurrency) {
+      final exact = byCurrency[base] ?? 0;
+      if (byCurrency.keys.every((code) => code == base)) return (exact, false);
+      final approx = ref.watch(
+        approxTotalProvider(approxTotalKey(base, byCurrency)),
+      );
+      return switch (approx) {
+        AsyncData(:final value?) => (value, true),
+        _ => (exact, false),
+      };
+    }
+
+    final (net, netApprox) = total(netBy);
+    final (assets, _) = total(assetsBy);
+    final (liabilities, _) = total(liabilitiesBy);
 
     final groups = <(String, List<AccountView>)>[
       (l10n.assetsTotal, accounts.where((a) => !a.type.isLiability).toList()),
@@ -83,13 +102,29 @@ class AssetsPage extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Amount(
-                  assets - liabilities,
-                  base,
-                  key: const Key('net-worth'),
-                  color: const Color(0xFFF4EFE3),
-                  style: theme.textTheme.displaySmall?.copyWith(
-                    fontWeight: FontWeight.w600,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      if (netApprox)
+                        Text(
+                          '≈ ',
+                          style: theme.textTheme.displaySmall?.copyWith(
+                            color: const Color(0x9EF4EFE3),
+                          ),
+                        ),
+                      Amount(
+                        net,
+                        base,
+                        key: const Key('net-worth'),
+                        color: const Color(0xFFF4EFE3),
+                        style: theme.textTheme.displaySmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 14),

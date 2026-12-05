@@ -198,6 +198,11 @@ void main() {
       await tester.tap(find.text('Assets').last);
       await tester.pumpAndSettle();
       expect(find.byKey(Key('balance-${account.name}-CNY')), findsOneWidget);
+      // Net worth converts every currency into the ledger's (1 CNY = 0.75).
+      expect(
+        tester.widget<Amount>(find.byKey(const Key('net-worth'))).minor,
+        -3750,
+      );
 
       // Its page lists each entry in the currency it was recorded in.
       await tester.tap(find.byKey(Key('account-${account.name}')));
